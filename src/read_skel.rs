@@ -533,33 +533,30 @@ pub fn read_skel(data: &[u8]) -> Result<SkeletonData, String> {
             // group 2), mask2 (floats in field order 0x04 inertia,
             // 0x08 strength, 0x10 damping, then the massInverse
             // float if mask1 & 0x80, then wind + gravity floats if
-            // 0x20), mask3 (a mix float iff 0x80). The body is
-            // consumed and dropped: PhysicsData stores name/order/
-            // bone only, as before.
+            // 0x20), mask3 (a mix float iff 0x80). Matrix build #7
+            // (KSP-D09): the body is now CARRIED into PhysicsData —
+            // absent mask bit = None, never a default substitution.
+            let mut pd = PhysicsData::basic(name, order, bone);
             let mask1 = r.byte()?;
-            for bit in [0x02u8, 0x04, 0x08, 0x10, 0x20, 0x40] {
-                if mask1 & bit != 0 {
-                    let _ = r.float()?;
-                }
-            }
+            pd.skin_required = mask1 & 0x01 != 0;
+            if mask1 & 0x02 != 0 { pd.x = Some(r.float()?); }
+            if mask1 & 0x04 != 0 { pd.y = Some(r.float()?); }
+            if mask1 & 0x08 != 0 { pd.rotate = Some(r.float()?); }
+            if mask1 & 0x10 != 0 { pd.scale_x = Some(r.float()?); }
+            if mask1 & 0x20 != 0 { pd.shear_x = Some(r.float()?); }
+            if mask1 & 0x40 != 0 { pd.scale_y = Some(r.float()?); }
             let mask2 = r.byte()?;
-            for bit in [0x04u8, 0x08, 0x10] {
-                if mask2 & bit != 0 {
-                    let _ = r.float()?;
-                }
-            }
-            if mask1 & 0x80 != 0 {
-                let _ = r.float()?; // massInverse
-            }
+            if mask2 & 0x04 != 0 { pd.inertia = Some(r.float()?); }
+            if mask2 & 0x08 != 0 { pd.strength = Some(r.float()?); }
+            if mask2 & 0x10 != 0 { pd.damping = Some(r.float()?); }
+            if mask1 & 0x80 != 0 { pd.mass_inverse = Some(r.float()?); }
             if mask2 & 0x20 != 0 {
-                let _ = r.float()?; // wind
-                let _ = r.float()?; // gravity
+                pd.wind = Some(r.float()?);
+                pd.gravity = Some(r.float()?);
             }
             let mask3 = r.byte()?;
-            if mask3 & 0x80 != 0 {
-                let _ = r.float()?; // mix
-            }
-            physics.push(PhysicsData::basic(name, order, bone));
+            if mask3 & 0x80 != 0 { pd.mix = Some(r.float()?); }
+            physics.push(pd);
         }
     }
     // --- skins / events / animations, with the deviant-4.1 skin retry ---
@@ -895,13 +892,14 @@ fn read_attachment_v42(r: &mut Reader, ctx: &Ctx, placeholder: &str) -> Result<(
     // flags. There is no separate name refstring and no path/color in
     // the pre-4.2 positions. Flag meanings observed:
     //   region:     0x08 name refstring, 0x10 path refstring,
-    //               0x40 sequence (4 varints, dropped: the model has
-    //               no sequence field), 0x80 rotation float present
+    //               0x40 sequence (4 varints: count, start, digits,
+    //               setup — carried since matrix build #7), 0x80
+    //               rotation float present
     //               (absent = 0); then x, y, scaleX, scaleY, width,
     //               height floats unconditionally. No color.
     //   mesh:       0x08 a refstring (variant/path-shaped; dropped),
     //               0x10 path refstring, 0x20 color int32,
-    //               0x40 sequence (dropped), 0x80 weighted vertices;
+    //               0x40 sequence (carried, as region), 0x80 weighted vertices;
     //               then hull varint, vertexCount varint, vertices,
     //               uvs, triangle indices as varints whose count is
     //               DERIVED ((2*vc - 2 - hull) * 3 — the triangulation
@@ -922,19 +920,26 @@ fn read_attachment_v42(r: &mut Reader, ctx: &Ctx, placeholder: &str) -> Result<(
     let tb = r.byte()?;
     let typ = tb & 0x07;
     let seq = tb & 0x40 != 0;
-    let read_seq = |r: &mut Reader| -> Result<(), String> {
+    // Matrix build #7 (KSP-D07): the sequence block is four varints
+    // in the order (count, start, digits, setup) — adjudicated
+    // against the data-level oracle (135 Fuckstone attachments) —
+    // and is now carried into the model, not dropped.
+    let read_seq = |r: &mut Reader| -> Result<Option<SequenceData>, String> {
         if seq {
-            for _ in 0..4 {
-                let _ = r.varint_pos()?;
-            }
+            let count = r.varint_pos()?;
+            let start = r.varint_pos()?;
+            let digits = r.varint_pos()?;
+            let setup = r.varint_pos()?;
+            Ok(Some(SequenceData { count, start, digits: Some(digits), setup: Some(setup) }))
+        } else {
+            Ok(None)
         }
-        Ok(())
     };
     match typ {
         0 => {
             let name_ref = if tb & 0x08 != 0 { ctx.ref_string(r)? } else { None };
             let path = if tb & 0x10 != 0 { ctx.ref_string(r)? } else { None };
-            read_seq(r)?;
+            let sequence = read_seq(r)?;
             let rotation = if tb & 0x80 != 0 { r.float()? } else { 0.0 };
             let x = r.float()?;
             let y = r.float()?;
@@ -945,7 +950,7 @@ fn read_attachment_v42(r: &mut Reader, ctx: &Ctx, placeholder: &str) -> Result<(
             let name = name_ref.unwrap_or_else(|| placeholder.to_string());
             Ok((name, Attachment::Region {
                 path, x, y, scale_x, scale_y, rotation, width, height,
-                color: [1.0, 1.0, 1.0, 1.0], sequence: None, seq_name: None,
+                color: [1.0, 1.0, 1.0, 1.0], sequence, seq_name: None,
             }))
         }
         2 => {
@@ -954,7 +959,7 @@ fn read_attachment_v42(r: &mut Reader, ctx: &Ctx, placeholder: &str) -> Result<(
             }
             let path = if tb & 0x10 != 0 { ctx.ref_string(r)? } else { None };
             let color = if tb & 0x20 != 0 { r.color()? } else { [1.0, 1.0, 1.0, 1.0] };
-            read_seq(r)?;
+            let sequence = read_seq(r)?;
             let hull = r.varint_pos()? as usize;
             let vertex_count = r.varint_pos()? as usize;
             let vertices = read_vertices_v42(r, vertex_count, tb & 0x80 != 0)?;
@@ -980,7 +985,7 @@ fn read_attachment_v42(r: &mut Reader, ctx: &Ctx, placeholder: &str) -> Result<(
             let width = r.float()?;
             let height = r.float()?;
             Ok((placeholder.to_string(), Attachment::Mesh {
-                path, color, uvs, triangles, vertices, hull, edges, width, height, sequence: None,
+                path, color, uvs, triangles, vertices, hull, edges, width, height, sequence,
             }))
         }
         3 => {
@@ -1416,7 +1421,8 @@ fn read_animation(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<Anim
             anim.path.push((idx, ttype, keys));
         }
     }
-    // physics timelines (4.2): recorded, not modelled
+    // physics timelines (pre-4.2 arm): full key series carried
+    // (matrix build #7, KSP-D09 — previously first key only)
     if ver == Ver::V42 {
         let ph_count = r.count("physics timeline entry")?;
         for _ in 0..ph_count {
@@ -1426,17 +1432,15 @@ fn read_animation(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<Anim
             for _ in 0..tl_count {
                 let ttype = r.byte()?;
                 let frames = r.count("physics keyframe")?;
+                let mut keys = Vec::with_capacity(cap(frames));
                 for i in 0..frames {
-                    let _time = r.float()?;
-                    if ttype != 6 {
-                        // all but "reset" carry one float value
-                        let v = r.float()?;
-                        if i == 0 {
-                            props.push((_time, format!("type{ttype}"), v));
-                        }
-                    }
-                    let _ = r.curve(i + 1 == frames)?;
+                    let time = r.float()?;
+                    // all but "reset" (type 6) carry one float value
+                    let v = if ttype != 6 { r.float()? } else { 0.0 };
+                    let curve = r.curve(i + 1 == frames)?;
+                    keys.push(Key { time, value: v, curve });
                 }
+                props.push(PhysicsTimeline { property: format!("type{ttype}"), keys });
             }
             anim.physics.push((idx, props));
         }
@@ -2175,9 +2179,9 @@ fn read_animation_v42(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<
             };
             let frames = r.count("physics keyframe")?;
             let keys = keys_v42(r, frames, 1, |r| r.float())?;
-            if let Some(k0) = keys.first() {
-                props.push((k0.time, label.to_string(), k0.value));
-            }
+            // Matrix build #7 (KSP-D09): full key series carried —
+            // previously only each sub-timeline's first key was kept.
+            props.push(PhysicsTimeline { property: label.to_string(), keys });
         }
         anim.physics.push((idx, props));
     }
@@ -2228,13 +2232,23 @@ fn read_animation_v42(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<
                     1 => {
                         // sequence: time, one packed BE int32
                         // ((index << 4) | mode; 1 = once, 2 = loop,
-                        // byte-adjudicated), delay. The model has no
-                        // sequence timeline type: consume and drop.
+                        // byte-adjudicated), delay. Matrix build #7
+                        // (KSP-D07): carried into anim.sequences —
+                        // the same model shape the 4.3 JSON reader
+                        // fills — instead of dropped.
+                        let mut keys: Vec<SequenceKey> = Vec::with_capacity(cap(frames));
                         for _ in 0..frames {
-                            let _time = r.float()?;
-                            let _packed = r.int()?;
-                            let _delay = r.float()?;
+                            let time = r.float()?;
+                            let packed = r.int()?;
+                            let delay = r.float()?;
+                            let mode = match packed & 0xF {
+                                1 => "once".to_string(),
+                                2 => "loop".to_string(),
+                                m => format!("mode{m}"),
+                            };
+                            keys.push(SequenceKey { time, mode, index: packed >> 4, delay });
                         }
+                        anim.sequences.push((skin_idx, slot, name.clone(), keys));
                     }
                     t => return Err(format!("SPN-READ-DEFORM-TIMELINE: unknown type {t} in {}", anim.name)),
                 }

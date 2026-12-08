@@ -65,6 +65,28 @@ fn blend_name(b: u8) -> &'static str {
     }
 }
 
+/// Sequence block emit (matrix build #7): count/start always;
+/// digits/setup only when the source carried them (4.2 binary).
+fn sequence_json(sq: &SequenceData) -> Value {
+    let mut o = json!({ "count": sq.count, "start": sq.start });
+    if let Some(d) = sq.digits {
+        o["digits"] = json!(d);
+    }
+    if let Some(s) = sq.setup {
+        o["setup"] = json!(s);
+    }
+    o
+}
+
+fn curve_json(c: &Curve) -> Value {
+    match c {
+        Curve::Linear => json!("linear"),
+        Curve::Stepped => json!("stepped"),
+        Curve::Bezier(b) => json!({ "bezier": b }),
+        Curve::BezierMulti(m) => json!({ "bezierMulti": m }),
+    }
+}
+
 fn attachment_json(a: &Attachment) -> Value {
     match a {
         Attachment::Region { path, x, y, rotation, scale_x, scale_y, width, height, color, sequence, seq_name } => {
@@ -73,8 +95,8 @@ fn attachment_json(a: &Attachment) -> Value {
                 "rotation": rotation, "scaleX": scale_x, "scaleY": scale_y,
                 "width": width, "height": height, "color": color
             });
-            if let Some((count, start)) = sequence {
-                o["sequence"] = json!({ "count": count, "start": start });
+            if let Some(sq) = sequence {
+                o["sequence"] = sequence_json(sq);
             }
             if let Some(n) = seq_name {
                 o["sequenceName"] = json!(n);
@@ -87,8 +109,8 @@ fn attachment_json(a: &Attachment) -> Value {
                 "triangles": triangles, "vertices": vertices_json(vertices),
                 "hull": hull, "edges": edges, "width": width, "height": height
             });
-            if let Some((count, start)) = sequence {
-                o["sequence"] = json!({ "count": count, "start": start });
+            if let Some(sq) = sequence {
+                o["sequence"] = sequence_json(sq);
             }
             o
         }
@@ -288,7 +310,9 @@ pub fn rig_json(skel: &SkeletonData, source_file: &str, source_sha: &str) -> Val
             "x": c.x, "y": c.y, "rotate": c.rotate, "scaleX": c.scale_x,
             "shearX": c.shear_x, "limit": c.limit, "inertia": c.inertia,
             "strength": c.strength, "damping": c.damping, "mass": c.mass,
-            "gravity": c.gravity, "windGlobal": c.wind_global, "fps": c.fps
+            "gravity": c.gravity, "windGlobal": c.wind_global, "fps": c.fps,
+            "scaleY": c.scale_y, "massInverse": c.mass_inverse,
+            "wind": c.wind, "mix": c.mix, "skinRequired": c.skin_required
         }))
         .collect();
     let slider: Vec<Value> = skel
@@ -796,10 +820,33 @@ pub fn transcode(skel: &SkeletonData, source_file: &str, source_sha: &str) -> Tr
                 "note": "physics constraints are stateful simulation; not representable as baked curves without a sim — refused by name"
             }));
         }
+        // physics timelines (matrix build #7, KSP-D09): the full key
+        // series is carried in the sidecar; the bake still refuses by
+        // name (PHYSICS_NOT_BAKED above) — data preserved, claim not
+        // made. Supersedes the first-key-only PHYSICS_TIMELINE_PRESENT
+        // presence record.
         if !anim.physics.is_empty() {
+            let pts: Vec<Value> = anim
+                .physics
+                .iter()
+                .map(|(ci, tls)| {
+                    json!({
+                        "constraint": skel.physics.get(*ci).map(|c| c.name.clone()).unwrap_or_default(),
+                        "timelines": tls.iter().map(|tl| {
+                            json!({
+                                "property": tl.property,
+                                "keys": tl.keys.iter().map(|k| {
+                                    json!({ "time": k.time, "value": k.value, "curve": curve_json(&k.curve) })
+                                }).collect::<Vec<_>>()
+                            })
+                        }).collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+            sidecar.insert("physicsTimelines".into(), Value::Array(pts));
             losses.push(json!({
-                "code": "PHYSICS_TIMELINE_PRESENT",
-                "note": "animation carries physics timelines; presence recorded, values not baked"
+                "code": "PHYSICS_SIDECAR",
+                "note": "motion-clip/2 has no physics channel kind; full physics timeline key series carried in the sidecar, values not baked"
             }));
         }
         for c in &skel.transform {

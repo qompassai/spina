@@ -159,6 +159,19 @@ pub struct PhysicsData {
     pub gravity: Option<f32>,
     pub wind_global: Option<f32>,
     pub fps: Option<f32>,
+    /// 4.2-only fields (matrix build #7, KSP-D09): the 4.2 presence-mask
+    /// body carries scaleY in mask group 1, a massInverse float inside
+    /// group 2 (flagged by mask1 0x80 — distinct from the 4.3 `mass`
+    /// field), wind beside gravity (distinct from the 4.3 `windGlobal`),
+    /// and a trailing mix float (mask3 0x80). `None` = not stored.
+    pub scale_y: Option<f32>,
+    pub mass_inverse: Option<f32>,
+    pub wind: Option<f32>,
+    pub mix: Option<f32>,
+    /// 4.2 mask1 bit 0x01 (no float follows). The pre-extension reader
+    /// consumed the bit unnamed; the oracle emits it as `skin`
+    /// (92 Fuckstone constraints carry it).
+    pub skin_required: bool,
 }
 
 impl PhysicsData {
@@ -168,6 +181,8 @@ impl PhysicsData {
             x: None, y: None, rotate: None, scale_x: None, shear_x: None,
             limit: None, inertia: None, strength: None, damping: None,
             mass: None, gravity: None, wind_global: None, fps: None,
+            scale_y: None, mass_inverse: None, wind: None, mix: None,
+            skin_required: false,
         }
     }
 }
@@ -193,6 +208,28 @@ pub struct SliderKey {
     pub time: f32,
     pub value: f32,
     pub curve: Curve,
+}
+
+/// Attachment sequence block (matrix build #7, KSP-D07). The 4.2
+/// binary block is four varints in the order (count, start, digits,
+/// setup) — byte-adjudicated against the data-level oracle over the
+/// Fuckstone corpus (135 attachments). The 4.3 JSON block carries
+/// only {count, start}; digits/setup stay `None` there.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SequenceData {
+    pub count: u32,
+    pub start: u32,
+    pub digits: Option<u32>,
+    pub setup: Option<u32>,
+}
+
+/// One physics sub-timeline (matrix build #7, KSP-D09): a named
+/// property with its FULL key series. The pre-extension model kept
+/// only each sub-timeline's first key.
+#[derive(Debug, Clone)]
+pub struct PhysicsTimeline {
+    pub property: String,
+    pub keys: Vec<Key1>,
 }
 
 #[derive(Debug, Clone)]
@@ -253,8 +290,10 @@ pub enum Attachment {
         width: f32,
         height: f32,
         color: [f32; 4],
-        /// 4.3 embedded sequence {count, start} (F-DEFORM-1); None elsewhere.
-        sequence: Option<(u32, u32)>,
+        /// Embedded sequence block: 4.3 JSON {count, start}
+        /// (F-DEFORM-1); 4.2 binary (count, start, digits, setup)
+        /// (matrix build #7, KSP-D07).
+        sequence: Option<SequenceData>,
         /// Deviant-4.1 sequence NAME reference (reader-completion
         /// adjudication, 2026-12-08): the Elven-Watcher-family writer
         /// emits a sequence refstring after the region color (and,
@@ -273,8 +312,10 @@ pub enum Attachment {
         edges: Vec<u16>,
         width: f32,
         height: f32,
-        /// 4.3 embedded sequence {count, start} (F-DEFORM-1); None elsewhere.
-        sequence: Option<(u32, u32)>,
+        /// Embedded sequence block: 4.3 JSON {count, start}
+        /// (F-DEFORM-1); 4.2 binary (count, start, digits, setup)
+        /// (matrix build #7, KSP-D07).
+        sequence: Option<SequenceData>,
     },
     LinkedMesh {
         path: Option<String>,
@@ -435,8 +476,9 @@ pub struct Animation {
     pub transform: Vec<(usize, Vec<TransformKey>)>,
     /// (constraint index, kind 0=position 1=spacing 2=mix, keys as (time, a, b, curve))
     pub path: Vec<(usize, u8, Vec<(f32, f32, f32, Curve)>)>,
-    /// physics constraint timelines exist (values not modelled in detail)
-    pub physics: Vec<(usize, Vec<(f32, String, f32)>)>,
+    /// physics constraint timelines: (constraint index, sub-timelines
+    /// with full key series) — matrix build #7, KSP-D09
+    pub physics: Vec<(usize, Vec<PhysicsTimeline>)>,
     /// 4.3 slider timelines: (constraint index, keys)
     pub slider: Vec<(usize, Vec<SliderKey>)>,
     /// 4.3 sequence timelines: (skin index, slot index, placeholder, keys)
@@ -504,6 +546,13 @@ impl Animation {
         for (_, _, k) in &self.path {
             if let Some((t, _, _, _)) = k.last() {
                 d = d.max(*t);
+            }
+        }
+        for (_, tls) in &self.physics {
+            for tl in tls {
+                if let Some(x) = tl.keys.last() {
+                    d = d.max(x.time);
+                }
             }
         }
         for (_, _, _, k) in &self.deform {

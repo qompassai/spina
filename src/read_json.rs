@@ -292,14 +292,35 @@ pub fn read_json(text: &str) -> Result<SkeletonData, String> {
             });
         }
     }
-    // physics constraints (4.2)
+    // physics constraints (4.2 JSON): fields carried when present
+    // (matrix build #7, KSP-D09 — previously name/order/bone only).
+    // JSON `mass` here is the Spine JSON field; the 4.2 binary's
+    // massInverse is a separate model field and is not conflated.
     if let Some(phs) = arr(&root, "physics") {
         for pj in phs {
-            skel.physics.push(PhysicsData::basic(
+            let opt = |key: &str| -> Option<f32> {
+                pj.get(key).and_then(|x| x.as_f64()).map(|x| x as f32)
+            };
+            let mut pd = PhysicsData::basic(
                 s(pj, "name").unwrap_or("").to_string(),
                 pj.get("order").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
                 s(pj, "bone").and_then(|n| skel.bone_index(n)).unwrap_or(0),
-            ));
+            );
+            pd.x = opt("x");
+            pd.y = opt("y");
+            pd.rotate = opt("rotate");
+            pd.scale_x = opt("scaleX");
+            pd.shear_x = opt("shearX");
+            pd.scale_y = opt("scaleY");
+            pd.inertia = opt("inertia");
+            pd.strength = opt("strength");
+            pd.damping = opt("damping");
+            pd.mass_inverse = opt("massInverse");
+            pd.wind = opt("wind");
+            pd.gravity = opt("gravity");
+            pd.mix = opt("mix");
+            pd.skin_required = b(pj, "skin", false);
+            skel.physics.push(pd);
         }
     }
     // Unified constraints list (4.3 only, F-DEFORM-1): root `constraints`
@@ -415,6 +436,11 @@ pub fn read_json(text: &str) -> Result<SkeletonData, String> {
                             gravity: opt("gravity"),
                             wind_global: opt("windGlobal"),
                             fps: opt("fps"),
+                            scale_y: None,
+                            mass_inverse: None,
+                            wind: None,
+                            mix: None,
+                            skin_required: b(cj, "skin", false),
                         });
                     }
                     "slider" => {
@@ -585,11 +611,11 @@ fn read_attachment_json(aj: &Value, key_name: &str, v43: bool) -> Result<Attachm
     let color = s(aj, "color").map(parse_color).unwrap_or([1.0; 4]);
     // 4.3: a `sequence` object {count, start} embedded in region/mesh
     // attachments (not an attachment type of its own).
-    let sequence: Option<(u32, u32)> = if v43 {
+    let sequence: Option<SequenceData> = if v43 {
         aj.get("sequence").and_then(|sq| {
             let cnt = sq.get("count").and_then(|x| x.as_u64())?;
             let start = sq.get("start").and_then(|x| x.as_u64()).unwrap_or(0);
-            Some((cnt as u32, start as u32))
+            Some(SequenceData { count: cnt as u32, start: start as u32, digits: None, setup: None })
         })
     } else {
         None
@@ -922,7 +948,8 @@ fn read_animation_json(skel: &SkeletonData, name: &str, aj: &Value, v42: bool, l
             }
         }
     }
-    // physics (record presence)
+    // physics (full key series — matrix build #7, KSP-D09;
+    // previously first key per property only)
     if let Some(phs) = aj.get("physics").and_then(|x| x.as_object()) {
         for (cname, tls) in phs {
             let idx = skel.physics.iter().position(|c| &c.name == cname).unwrap_or(usize::MAX);
@@ -930,9 +957,11 @@ fn read_animation_json(skel: &SkeletonData, name: &str, aj: &Value, v42: bool, l
             if let Some(obj) = tls.as_object() {
                 for (prop, keys_v) in obj {
                     if let Some(keys) = keys_v.as_array() {
-                        if let Some(k0) = keys.first() {
-                            props.push((f(k0, "time", 0.0), prop.clone(), f(k0, "value", 0.0)));
-                        }
+                        let ks: Vec<Key1> = keys
+                            .iter()
+                            .map(|k| Key { time: f(k, "time", 0.0), value: f(k, "value", 0.0), curve: curve_pick(k, false) })
+                            .collect();
+                        props.push(PhysicsTimeline { property: prop.clone(), keys: ks });
                     }
                 }
             }

@@ -766,8 +766,40 @@ fn fixture_skel_42() -> Vec<u8> {
     b.varint(0); // ik
     b.varint(0); // transform
     b.varint(0); // path
-    b.varint(0); // physics (4.2)
-    b.varint(0); // default skin: attachment slots
+    b.varint(1); // physics (4.2) — planted control values (matrix build #7)
+    b.string("phys0");
+    b.varint(0); // order
+    b.varint(1); // bone: tip (index 1, stored plainly in the physics body)
+    b.byte(0x8B); // mask1: skinRequired (0x01) + x (0x02) + rotate (0x08) + massInverse-in-group2 (0x80)
+    b.f32(11.0); // x
+    b.f32(22.0); // rotate
+    b.byte(0x3C); // mask2: inertia (0x04) + strength (0x08) + damping (0x10) + wind/gravity (0x20)
+    b.f32(0.5); // inertia
+    b.f32(100.0); // strength
+    b.f32(0.85); // damping
+    b.f32(0.25); // massInverse (mask1 0x80)
+    b.f32(3.0); // wind
+    b.f32(-9.0); // gravity
+    b.byte(0x80); // mask3: mix follows
+    b.f32(0.75); // mix
+    b.varint(1); // default skin: 1 slot with attachments
+    b.varint(0); // slot index 0
+    b.varint(1); // attachment count
+    b.varint(0); // placeholder: null refstring
+    b.byte(0x48); // region (type 0) + sequence (0x40) + name refstring (0x08)
+    b.varint(0); // name refstring: null (name falls back to placeholder)
+    // sequence block (count, start, digits, setup) — the Arena_manager
+    // oracle sample values for light_charge, by construction here
+    b.varint(39);
+    b.varint(0);
+    b.varint(5);
+    b.varint(0);
+    b.f32(1.0); // x
+    b.f32(2.0); // y
+    b.f32(1.0); // scaleX
+    b.f32(1.0); // scaleY
+    b.f32(10.0); // width
+    b.f32(20.0); // height
     b.varint(0); // skins
     b.varint(0); // events
     b.varint(1); // animations
@@ -788,8 +820,34 @@ fn fixture_skel_42() -> Vec<u8> {
     b.varint(0); // ik timelines
     b.varint(0); // transform timelines
     b.varint(0); // path timelines
-    b.varint(0); // physics timelines (4.2)
-    b.varint(0); // deform skins
+    b.varint(1); // physics timelines (4.2) — planted control (matrix build #7)
+    b.varint(0); // constraint index 0 (phys0)
+    b.varint(1); // sub-timeline count
+    b.byte(1); // sub-type 1 = strength
+    b.varint(3); // frames
+    b.varint(0); // timeline header: 0 bezier curves x 1 channel (H2)
+    b.f32(0.0);
+    b.f32(10.0); // key 1: t=0, strength 10
+    b.f32(0.5);
+    b.f32(20.0); // key 2: t=0.5, strength 20
+    b.byte(0); // key 1's deferred curve: linear
+    b.f32(1.0);
+    b.f32(30.0); // key 3: t=1, strength 30
+    b.byte(0); // key 2's deferred curve: linear
+    b.varint(1); // deform skins — carries the sequence timeline control
+    b.varint(0); // skin index 0
+    b.varint(1); // slot count
+    b.varint(0); // slot index 0
+    b.varint(1); // timeline count
+    b.varint(0); // attachment placeholder: null refstring
+    b.byte(1); // timeline type 1 = sequence
+    b.varint(2); // frames
+    b.f32(0.25);
+    b.int(50); // key 1: (index 3 << 4) | mode 2 (loop)
+    b.f32(0.5); // delay
+    b.f32(0.75);
+    b.int(113); // key 2: (index 7 << 4) | mode 1 (once)
+    b.f32(0.125); // delay
     b.varint(0); // draw order
     b.varint(0); // anim events
     b.v
@@ -1102,6 +1160,61 @@ fn cmd_selftest() -> i32 {
         }
         Err(e) => report("skel42-control-values", false, e),
     }
+
+    // Control 2b (matrix build #7, KSP-D07/D09 planted control): the
+    // same hand-built 4.2 fixture carries one physics constraint with
+    // distinct mask-encoded values, one sequence attachment block
+    // (Arena oracle sample values), a 3-key physics sub-timeline and
+    // a 2-key sequence timeline — all known by construction. The
+    // pre-extension model dropped every one of these (setup body
+    // consumed, first-key-only physics timelines, sequences dropped
+    // unledgered); this control fails on that model and passes only
+    // when all four constructs round-trip.
+    match read_skel::read_skel(&fixture) {
+        Ok(skel) => {
+            let feq = |a: Option<f32>, want: f32| a.map(|x| (x - want).abs() < 1e-6).unwrap_or(false);
+            let pd = &skel.physics[0];
+            let setup_ok = skel.physics.len() == 1
+                && feq(pd.x, 11.0) && feq(pd.rotate, 22.0)
+                && pd.y.is_none() && pd.scale_x.is_none() && pd.shear_x.is_none() && pd.scale_y.is_none()
+                && feq(pd.inertia, 0.5) && feq(pd.strength, 100.0) && feq(pd.damping, 0.85)
+                && feq(pd.mass_inverse, 0.25) && feq(pd.wind, 3.0) && feq(pd.gravity, -9.0)
+                && feq(pd.mix, 0.75) && pd.skin_required;
+            let seq_att_ok = matches!(
+                &skel.skins[0].attachments[0].3,
+                Attachment::Region { sequence: Some(sq), .. }
+                    if sq.count == 39 && sq.start == 0 && sq.digits == Some(5) && sq.setup == Some(0)
+            );
+            let anim = &skel.animations[0];
+            let phys_tl_ok = anim.physics.len() == 1
+                && anim.physics[0].1.len() == 1
+                && anim.physics[0].1[0].property == "strength"
+                && anim.physics[0].1[0].keys.len() == 3
+                && (anim.physics[0].1[0].keys[2].value - 30.0).abs() < 1e-6
+                && (anim.physics[0].1[0].keys[1].time - 0.5).abs() < 1e-6;
+            let seq_tl_ok = anim.sequences.len() == 1
+                && anim.sequences[0].3.len() == 2
+                && anim.sequences[0].3[0].index == 3 && anim.sequences[0].3[0].mode == "loop"
+                && (anim.sequences[0].3[0].delay - 0.5).abs() < 1e-6
+                && anim.sequences[0].3[1].index == 7 && anim.sequences[0].3[1].mode == "once";
+            // emit round-trip: rig carries the setup values, the clip
+            // sidecar carries both timeline series.
+            let out = emit::transcode(&skel, "fixture.skel", "00");
+            let rig_phys = &out.rig["constraints"]["physics"][0];
+            let emit_ok = rig_phys["inertia"] == json!(0.5)
+                && rig_phys["massInverse"] == json!(0.25)
+                && rig_phys["mix"] == json!(0.75)
+                && out.clips[0].sidecar.get("physicsTimelines").is_some()
+                && out.clips[0].sidecar.get("sequences").is_some();
+            report(
+                "skel42-physics-sequence-values",
+                setup_ok && seq_att_ok && phys_tl_ok && seq_tl_ok && emit_ok,
+                format!("setup={setup_ok} seqAtt={seq_att_ok} physTl={phys_tl_ok} seqTl={seq_tl_ok} emit={emit_ok} (want all true)"),
+            );
+        }
+        Err(e) => report("skel42-physics-sequence-values", false, e),
+    }
+
 
     // Control 2b: 3.8.75 binary deform (count, offset) grammar — the
     // matrix-5 cure. The fixture's middle frame carries a real
@@ -1747,7 +1860,7 @@ fn cmd_selftest() -> i32 {
     match read_json::read_json(V43_SEQUENCE_JSON) {
         Ok(skel) => {
             let att_ok = skel.skins[0].attachments.iter().any(|(_, _, _, a)| {
-                matches!(a, Attachment::Mesh { sequence, .. } if *sequence == Some((7, 2)))
+                matches!(a, Attachment::Mesh { sequence, .. } if *sequence == Some(SequenceData { count: 7, start: 2, digits: None, setup: None }))
             });
             let out = emit::transcode(&skel, "p9.json", "00");
             let side = &out.clips[0].sidecar;
