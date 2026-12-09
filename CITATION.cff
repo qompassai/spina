@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "spina"
+abstract: "Clean-room Spine skeleton/animation transcoder to estate rig + torogao-motion-clip/2. Estate-authored; no Esoteric code."
+authors:
+  - name: "Qompass AI"
+version: 0.1.0
+date-released: 2026-12-08
+repository-code: "https://github.com/qompassai/spina"
+license: MIT
