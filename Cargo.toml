@@ -5,10 +5,24 @@ edition = "2021"
 license = "MIT"
 description = "Clean-room Spine skeleton/animation transcoder to estate rig + torogao-motion-clip/2 (lane spine-transcoder-20261207). Estate-authored; no Esoteric code."
 
+[lib]
+name = "spina"
+path = "src/lib.rs"
+
+[[bin]]
+name = "spina"
+path = "src/main.rs"
+
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 sha2 = "0.10"
+# Fleet pin (D-113): one rmcp version across every estate server;
+# bumps are single fleet events. Modern era only — see src/guard.rs.
+rmcp = { version = "=3.8.0", default-features = false, features = ["server"] }
+tokio = { version = "1", features = ["io-std", "io-util", "macros", "rt-multi-thread", "sync", "time"] }
+ratatui = "0.29"
+crossterm = "0.28"
 
 [profile.release]
 debug = false
