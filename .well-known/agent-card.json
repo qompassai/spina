@@ -5,9 +5,9 @@
         "description": "Spina's primary face is an MCP server over stdio (modern era only). The params carry the invocation facts a client-config generator needs to wire the server from the card alone. Spina also speaks A2A: the JSON-RPC interface in supportedInterfaces accepts message/send tasks whose data part names an MCP tool ({tool, arguments}); the same operations back both faces.",
         "params": {
           "generatedFrom": {
-            "date": "2026-12-09",
+            "date": "2026-12-10",
             "generator": "spina card (in-tree generator, from live tools/list)",
-            "sourceCommit": "5dc60264874bdd7fd0de2836841726b1f685bcf1"
+            "sourceCommit": "aec11c17de5caaeac0c7b34ecf9b7348c7843462"
           },
           "implementation": "mcp",
           "interface": "mcp",
@@ -86,5 +86,5 @@
       "url": "http://127.0.0.1:8731/"
     }
   ],
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

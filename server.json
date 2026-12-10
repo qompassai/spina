@@ -3,9 +3,9 @@
   "_meta": {
     "io.modelcontextprotocol.registry/publisher-provided": {
       "ai.qompass/generated-from": {
-        "date": "2026-12-09",
+        "date": "2026-12-10",
         "generator": "spina card (in-tree generator, from live tools/list)",
-        "sourceCommit": "5dc60264874bdd7fd0de2836841726b1f685bcf1"
+        "sourceCommit": "aec11c17de5caaeac0c7b34ecf9b7348c7843462"
       },
       "ai.qompass/identity": {
         "about": "https://qompass.ai/about",
@@ -29,7 +29,7 @@
       "transport": {
         "type": "stdio"
       },
-      "version": "0.1.0"
+      "version": "0.2.0"
     }
   ],
   "repository": {
@@ -37,6 +37,6 @@
     "url": "https://github.com/qompassai/spina"
   },
   "title": "Spina",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "websiteUrl": "https://qompass.ai/solutions/mcp-servers/"
 }
