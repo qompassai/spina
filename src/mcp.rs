@@ -9,21 +9,32 @@
 //! with the A2A face (src/a2a.rs calls [`dispatch`]) — one
 //! implementation of every operation, per the dual-usability
 //! doctrine.
+//!
+//! The MCP Apps surface (SEP-1865, src/app.rs) rides this
+//! handler: the capabilities advertise
+//! `io.modelcontextprotocol/ui` and enable resources, `inspect`
+//! links the skeleton-tree App resource from its definition, and
+//! the tree renders at read time from a fresh inspect + census
+//! of the session's current skeleton. The tools' text results
+//! are unchanged — the App is an enhancement, never the only
+//! path to the data.
 
 use std::borrow::Cow;
 use std::sync::Arc;
 use std::time::Duration;
 
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
-    InitializeResult, ListToolsResult, PaginatedRequestParams, ProtocolVersion, ServerCapabilities,
-    Tool, ToolAnnotations,
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ExtensionCapabilities,
+    Implementation, InitializeResult, ListResourcesResult, ListToolsResult, PaginatedRequestParams,
+    ProtocolVersion, ReadResourceRequestParams, ReadResourceResult, ResourceContents,
+    ServerCapabilities, Tool, ToolAnnotations,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
 
+use crate::app;
 use crate::guard;
 use crate::ops;
 
@@ -217,7 +228,13 @@ fn tool_definitions() -> Vec<Tool> {
                     Some(idempotent),
                     Some(false),
                 );
-                Tool::new(name, description, map).with_annotations(annotations)
+                let mut tool = Tool::new(name, description, map).with_annotations(annotations);
+                if name == "inspect" {
+                    // SEP-1865 resource discovery: hosts read the
+                    // App link from the tool definition (tools/list).
+                    tool.meta = Some(app::tool_ui_meta());
+                }
+                tool
             },
         )
         .collect()
@@ -236,7 +253,44 @@ fn render(result: Result<Value, ToolError>) -> CallToolResult {
     }
 }
 
-pub struct SpinaServer;
+pub struct SpinaServer {
+    /// The session's current skeleton: the path most recently
+    /// inspected (or last successfully censused) through this
+    /// server. The skeleton-tree App renders this file, re-read
+    /// fresh at resource-read time. Session state only — it
+    /// changes no tool result.
+    current: Arc<std::sync::Mutex<Option<String>>>,
+}
+
+impl SpinaServer {
+    pub fn new() -> Self {
+        SpinaServer {
+            current: Arc::new(std::sync::Mutex::new(None)),
+        }
+    }
+}
+
+impl Default for SpinaServer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// The skeleton a successful call makes current, if any:
+/// `inspect`'s path, or the last path a `census` read cleanly.
+fn current_after(name: &str, args: &Value, result: &Value) -> Option<String> {
+    match name {
+        "inspect" => args.get("path").and_then(Value::as_str).map(str::to_string),
+        "census" => result
+            .as_array()?
+            .iter()
+            .rev()
+            .find(|row| row["ok"] == json!(true))
+            .and_then(|row| row["file"].as_str())
+            .map(str::to_string),
+        _ => None,
+    }
+}
 
 impl ServerHandler for SpinaServer {
     fn get_info(&self) -> InitializeResult {
@@ -245,7 +299,14 @@ impl ServerHandler for SpinaServer {
         server_info.version = env!("CARGO_PKG_VERSION").to_string();
         let mut info = InitializeResult::default();
         info.protocol_version = ProtocolVersion::V_2026_07_28;
-        info.capabilities = ServerCapabilities::builder().enable_tools().build();
+        let mut capabilities = ServerCapabilities::builder()
+            .enable_tools()
+            .enable_resources()
+            .build();
+        let mut extensions = ExtensionCapabilities::new();
+        extensions.insert(app::UI_EXTENSION_ID.to_string(), app::extension_settings());
+        capabilities.extensions = Some(extensions);
+        info.capabilities = capabilities;
         info.server_info = server_info;
         info
     }
@@ -265,6 +326,52 @@ impl ServerHandler for SpinaServer {
         })
     }
 
+    async fn list_resources(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListResourcesResult, ErrorData> {
+        Ok(ListResourcesResult {
+            resources: vec![app::tree_resource()],
+            ..Default::default()
+        })
+    }
+
+    async fn read_resource(
+        &self,
+        request: ReadResourceRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<rmcp::model::ReadResourceResponse, ErrorData> {
+        if request.uri != app::TREE_URI {
+            return Err(ErrorData::invalid_params(
+                format!("unknown resource: {}", request.uri),
+                None,
+            ));
+        }
+        let current = self
+            .current
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone();
+        let outcome =
+            tokio::task::spawn_blocking(move || app::render_tree(current.as_deref())).await;
+        match outcome {
+            Ok(html) => Ok(
+                ReadResourceResult::new(vec![ResourceContents::TextResourceContents {
+                    uri: app::TREE_URI.to_string(),
+                    mime_type: Some(app::APP_MIME_TYPE.to_string()),
+                    text: html,
+                    meta: Some(app::resource_ui_meta()),
+                }])
+                .into(),
+            ),
+            Err(join) => Err(ErrorData::internal_error(
+                format!("render task failed: {join}"),
+                None,
+            )),
+        }
+    }
+
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
@@ -278,7 +385,19 @@ impl ServerHandler for SpinaServer {
             ));
         }
         let arguments = Value::Object(request.arguments.unwrap_or_default());
-        let work = tokio::task::spawn_blocking(move || render(dispatch(&name, &arguments)));
+        let current = Arc::clone(&self.current);
+        let work = tokio::task::spawn_blocking(move || {
+            let dispatched = dispatch(&name, &arguments);
+            if let Ok(value) = &dispatched {
+                if let Some(path) = current_after(&name, &arguments, value) {
+                    let mut slot = current
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    *slot = Some(path);
+                }
+            }
+            render(dispatched)
+        });
         match tokio::time::timeout(CALL_TIMEOUT, work).await {
             Ok(Ok(result)) => Ok(result.into()),
             Ok(Err(join)) => Err(ErrorData::internal_error(
@@ -310,7 +429,7 @@ async fn run_stdio() -> std::io::Result<()> {
     let ordering = guard::Ordering::new();
     let serve = tokio::spawn(async move {
         let transport = AsyncRwTransport::new_server(server_read, server_write);
-        match SpinaServer.serve(transport).await {
+        match SpinaServer::new().serve(transport).await {
             Ok(running) => running
                 .waiting()
                 .await

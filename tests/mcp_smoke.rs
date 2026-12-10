@@ -246,7 +246,10 @@ fn mcp_fleet_smoke() {
         "non_object_is_invalid_request",
         resp["error"]["code"] == json!(-32600),
     );
-    let resp = c.request("resources/list", json!({}));
+    // `prompts/list` stands in as the unknown method: since the
+    // MCP Apps surface landed (SEP-1865), `resources/list` is a
+    // real forwarded method, not a -32601.
+    let resp = c.request("prompts/list", json!({}));
     b.check(
         "unknown_method_is_method_not_found",
         resp["error"]["code"] == json!(-32601),

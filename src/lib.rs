@@ -6,6 +6,7 @@
 //! [`ops`]; no face carries its own fork of an operation.
 
 pub mod a2a;
+pub mod app;
 pub mod card;
 pub mod emit;
 pub mod guard;

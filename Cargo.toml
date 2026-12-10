@@ -1,6 +1,6 @@
 [package]
 name = "spina"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT"
 description = "Clean-room Spine skeleton/animation transcoder to estate rig + torogao-motion-clip/2 (lane spine-transcoder-20261207). Estate-authored; no Esoteric code."
