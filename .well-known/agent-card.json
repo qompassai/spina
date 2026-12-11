@@ -7,7 +7,7 @@
           "generatedFrom": {
             "date": "2026-12-10",
             "generator": "spina card (in-tree generator, from live tools/list)",
-            "sourceCommit": "aec11c17de5caaeac0c7b34ecf9b7348c7843462"
+            "sourceCommit": "c72d39c8fe4e7b61271a11b2359426471d4eb4f4"
           },
           "implementation": "mcp",
           "interface": "mcp",
@@ -15,7 +15,7 @@
             "args": [
               "mcp"
             ],
-            "command": "spina",
+            "command": "/opt/spina/bin/spina",
             "protocolEra": "2026-07-28",
             "transport": "stdio"
           },
