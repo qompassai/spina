@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "spina": {
+      "command": "/opt/spina/bin/spina",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}
