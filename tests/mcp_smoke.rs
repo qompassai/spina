@@ -246,13 +246,26 @@ fn mcp_fleet_smoke() {
         "non_object_is_invalid_request",
         resp["error"]["code"] == json!(-32600),
     );
-    // `prompts/list` stands in as the unknown method: since the
-    // MCP Apps surface landed (SEP-1865), `resources/list` is a
-    // real forwarded method, not a -32601.
-    let resp = c.request("prompts/list", json!({}));
+    // A genuinely unknown method is method-not-found. (Before
+    // the empty-list hygiene cure, `prompts/list` stood in here;
+    // it now answers an empty list, checked below.)
+    let resp = c.request("bogus/method", json!({}));
     b.check(
         "unknown_method_is_method_not_found",
         resp["error"]["code"] == json!(-32601),
+    );
+
+    // Empty-list hygiene: neither surface exists, both answer
+    // empty lists instead of -32601.
+    let resp = c.request("prompts/list", json!({}));
+    b.check(
+        "prompts_list_answers_empty",
+        resp["result"]["prompts"] == json!([]),
+    );
+    let resp = c.request("resources/templates/list", json!({}));
+    b.check(
+        "resource_templates_list_answers_empty",
+        resp["result"]["resourceTemplates"] == json!([]),
     );
 
     // Discover names the modern era.
@@ -260,6 +273,14 @@ fn mcp_fleet_smoke() {
     b.check(
         "discover_names_modern_era",
         resp["result"].to_string().contains(PV),
+    );
+
+    b.check(
+        "discover_carries_instructions",
+        resp["result"]["instructions"]
+            .as_str()
+            .map(|s| s.chars().count() == 1457 && s.starts_with("Inspect before you transcode"))
+            .unwrap_or(false),
     );
 
     // tools/list matches the CLI's tools-list and the card.
@@ -277,6 +298,32 @@ fn mcp_fleet_smoke() {
     let mut want: Vec<String> = spina::mcp::TOOL_NAMES.iter().copied().map(str::to_string).collect();
     want.sort();
     b.check("tools_list_matches_surface_of_record", wire_names == want);
+    b.check(
+        "every_tool_declares_output_schema",
+        resp["result"]["tools"]
+            .as_array()
+            .map(|tools| {
+                tools.len() == 7 && tools.iter().all(|t| t["outputSchema"]["type"].is_string())
+            })
+            .unwrap_or(false),
+    );
+    b.check(
+        "transcode_is_annotated_destructive",
+        resp["result"]["tools"]
+            .as_array()
+            .map(|tools| {
+                tools
+                    .iter()
+                    .find(|t| t["name"] == json!("transcode"))
+                    .map(|t| {
+                        t["annotations"]["destructiveHint"] == json!(true)
+                            && t["annotations"]["idempotentHint"] == json!(true)
+                            && t["annotations"]["readOnlyHint"] == json!(false)
+                    })
+                    .unwrap_or(false)
+            })
+            .unwrap_or(false),
+    );
 
     let cli = Command::new(env!("CARGO_BIN_EXE_spina"))
         .arg("tools-list")
@@ -320,6 +367,11 @@ fn mcp_fleet_smoke() {
     b.check(
         "selftest_tool_passes",
         payload["pass"] == json!(true) && payload["failures"] == json!(0),
+    );
+
+    b.check(
+        "selftest_returns_structured_content_matching_text",
+        resp["result"]["structuredContent"] == payload,
     );
 
     // Sentinel pair, run through the same call path: the census

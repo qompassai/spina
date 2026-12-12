@@ -15,7 +15,11 @@
 //!   process stay up, so a probe can continue with modern frames.
 //! - unknown methods → `-32601`; only `server/discover`, `ping`,
 //!   `tools/list`, `resources/list`, and `tools/call` frames are
-//!   forwarded, plus `resources/read` frames whose params carry a
+//!   forwarded, plus `prompts/list` and
+//!   `resources/templates/list` (both answered by the handler
+//!   with empty lists — the server defines neither surface, but
+//!   an empty list reads as an absent surface, not a broken
+//!   server), plus `resources/read` frames whose params carry a
 //!   string `uri` (shape-validated here, like the baseline's
 //!   params contract; a URI-less read is refused at the guard
 //!   with `-32602`). The two resource methods arrived with the
@@ -172,9 +176,12 @@ fn classify(line: &[u8]) -> Action {
                 .map_or(Value::Null, |v| Value::String(v.to_string()));
             Action::Respond(unsupported_version_frame(id, requested))
         }
-        "server/discover" | "ping" | "tools/list" | "resources/list" => {
-            Action::Forward(normalize_params(value))
-        }
+        "server/discover"
+        | "ping"
+        | "tools/list"
+        | "resources/list"
+        | "prompts/list"
+        | "resources/templates/list" => Action::Forward(normalize_params(value)),
         "tools/call" => Action::Forward(normalize_call(value)),
         "resources/read" => match validate_read(object) {
             Ok(()) => Action::Forward(value),
@@ -452,7 +459,7 @@ mod tests {
 
     #[test]
     fn unknown_methods_are_method_not_found() {
-        match classify_str("{\"id\":1,\"jsonrpc\":\"2.0\",\"method\":\"prompts/list\"}") {
+        match classify_str("{\"id\":1,\"jsonrpc\":\"2.0\",\"method\":\"bogus/method\"}") {
             Action::Respond(f) => {
                 assert_eq!(f["error"]["code"], METHOD_NOT_FOUND);
                 assert_eq!(f["error"]["message"], "method not found");
@@ -509,6 +516,8 @@ mod tests {
             "{\"id\":4,\"method\":\"ping\"}",
             "{\"id\":5,\"method\":\"resources/list\",\"params\":{\"_meta\":{}}}",
             "{\"id\":6,\"method\":\"resources/read\",\"params\":{\"uri\":\"ui://spina/skeleton-tree\",\"_meta\":{}}}",
+            "{\"id\":7,\"method\":\"prompts/list\",\"params\":{\"_meta\":{}}}",
+            "{\"id\":8,\"method\":\"resources/templates/list\",\"params\":{\"_meta\":{}}}",
         ] {
             match classify_str(frame) {
                 Action::Forward(_) => {}

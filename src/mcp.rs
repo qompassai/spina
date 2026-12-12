@@ -25,9 +25,10 @@ use std::time::Duration;
 
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ExtensionCapabilities,
-    Implementation, InitializeResult, ListResourcesResult, ListToolsResult, PaginatedRequestParams,
-    ProtocolVersion, ReadResourceRequestParams, ReadResourceResult, ResourceContents,
-    ServerCapabilities, Tool, ToolAnnotations,
+    Implementation, InitializeResult, ListPromptsResult, ListResourceTemplatesResult,
+    ListResourcesResult, ListToolsResult, PaginatedRequestParams, ProtocolVersion,
+    ReadResourceRequestParams, ReadResourceResult, ResourceContents, ServerCapabilities, Tool,
+    ToolAnnotations,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
@@ -37,6 +38,12 @@ use tokio::sync::Mutex;
 use crate::app;
 use crate::guard;
 use crate::ops;
+
+/// The server instructions (capability doc §1, wired verbatim):
+/// inspect-before-transcode, the `outdir` overwrite warning, which
+/// calls move the Apps tree's current skeleton, and the SPN-*
+/// refusal semantics.
+pub const INSTRUCTIONS: &str = "Inspect before you transcode: census or inspect the skeleton first, and transcode only to a fresh or deliberately reused outdir — transcode overwrites rig.json, clips, and summary.json there.\nSpina is the clean-room Spine skeleton transcoder. It reads Spine .skel and .json skeletons (3.6-4.3) by filesystem path and emits the estate rig format plus torogao-motion-clip/2 clips; every tool is path-addressed and all arguments are required exactly as tools/list declares them.\nCall census for a cheap per-file census (a file that refuses to parse returns its typed refusal in its row), inspect for full structure, verify for verifier-clause checks, and selftest for the positive controls. Call oracle only with a teardown dump text, and compare only with a transcode outroot and a Spine-editor oracle directory.\nThe Apps skeleton tree renders the session's most recently inspected skeleton — or the last file census read cleanly; inspect updates it, transcode, verify, oracle, compare, and selftest do not. Read the tree as a view only; the same data is in inspect and census text.\nIf the question is not about a Spine skeleton file on disk, do not call spina at all.\nRead every failure by its SPN-* code — SPN-ARG, SPN-READ-…, SPN-IO, SPN-TIMEOUT — carried as {\"error\":{\"code\",\"message\"}} in an isError result, and stop: a refusal is the reader or gate working, not an error to route around. Never invent a path, version, or bone name a tool did not return.";
 
 /// Per-call execution bound. Tools are local file I/O, but a census
 /// over a whole corpus directory may take a while.
@@ -154,11 +161,23 @@ pub fn dispatch(name: &str, args: &Value) -> Result<Value, ToolError> {
     }
 }
 
-/// One tool's static contract: (name, description, schema,
-/// (readOnly, destructive, idempotent)).
-type Spec = (&'static str, &'static str, Value, (bool, bool, bool));
+/// One tool's static contract: (name, description, input schema,
+/// output schema, (readOnly, destructive, idempotent)). Output
+/// schemas are pinned from the actual `ops` return values.
+type Spec = (&'static str, &'static str, Value, Value, (bool, bool, bool));
 
 const READ: (bool, bool, bool) = (true, false, true);
+
+/// The `inspect` output schema, composed from fragments: one
+/// flat `json!` for the whole shape exceeds the macro recursion
+/// limit. Pinned from `ops::inspect_file`'s return value.
+fn inspect_output_schema() -> Value {
+    let bone = json!({"type": "object", "properties": {"name": {"type": "string"}, "parent": {"type": ["string", "null"]}, "x": {"type": "number"}, "y": {"type": "number"}, "rotation": {"type": "number"}, "scaleX": {"type": "number"}, "scaleY": {"type": "number"}, "shearX": {"type": "number"}, "shearY": {"type": "number"}, "length": {"type": "number"}}, "required": ["name"]});
+    let slot = json!({"type": "object", "properties": {"name": {"type": "string"}, "bone": {"type": "string"}, "attachment": {"type": ["string", "null"]}}, "required": ["name", "bone"]});
+    let skin = json!({"type": "object", "properties": {"name": {"type": "string"}, "attachments": {"type": "array", "items": {"type": "object", "properties": {"slot": {"type": "string"}, "placeholder": {"type": "string"}, "name": {"type": "string"}, "type": {"type": "string"}, "sequence": {"type": ["object", "null"], "properties": {"count": {"type": "integer"}, "start": {"type": "integer"}, "digits": {"type": ["integer", "null"]}, "setup": {"type": ["integer", "null"]}}}}}}}, "required": ["name"]});
+    let anim = json!({"type": "object", "properties": {"name": {"type": "string"}, "duration": {"type": "number"}, "boneTimelines": {"type": "integer"}, "slotTimelines": {"type": "integer"}, "ikTimelines": {"type": "integer"}, "transformTimelines": {"type": "integer"}, "pathTimelines": {"type": "integer"}, "physicsTimelines": {"type": "integer"}, "sliderTimelines": {"type": "integer"}, "deformTimelines": {"type": "integer"}, "sequenceTimelines": {"type": "integer"}, "drawOrderKeys": {"type": "integer"}, "eventKeys": {"type": "integer"}}, "required": ["name"]});
+    json!({"type": "object", "properties": {"file": {"type": "string"}, "bytes": {"type": "integer"}, "sha256": {"type": "string"}, "version": {"type": "string"}, "hash": {"type": "string"}, "x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number"}, "height": {"type": "number"}, "fps": {"type": "number"}, "referenceScale": {"type": "number"}, "bones": {"type": "array", "items": bone}, "slots": {"type": "array", "items": slot}, "skins": {"type": "array", "items": skin}, "ik": {"type": "array", "items": {"type": "string"}}, "transform": {"type": "array", "items": {"type": "string"}}, "path": {"type": "array", "items": {"type": "string"}}, "physics": {"type": "array", "items": {"type": "string"}}, "slider": {"type": "array", "items": {"type": "string"}}, "events": {"type": "array", "items": {"type": "string"}}, "animations": {"type": "array", "items": anim}}, "required": ["file", "bytes", "sha256", "version", "bones", "slots", "skins", "animations"]})
+}
 
 fn tool_specs() -> Vec<Spec> {
     let path = json!({"type": "string", "minLength": 1});
@@ -169,12 +188,14 @@ fn tool_specs() -> Vec<Spec> {
             json!({"type": "object", "properties": {
                 "paths": {"type": "array", "minItems": 1, "items": path}},
                 "required": ["paths"]}),
+            json!({"type": "array", "items": {"type": "object", "properties": {"file": {"type": "string"}, "ok": {"type": "boolean"}, "bytes": {"type": "integer"}, "sha256": {"type": "string"}, "version": {"type": "string"}, "fps": {"type": "number"}, "bones": {"type": "integer"}, "slots": {"type": "integer"}, "skins": {"type": "integer"}, "animations": {"type": "integer"}, "ik": {"type": "integer"}, "transform": {"type": "integer"}, "slider": {"type": "integer"}, "path": {"type": "integer"}, "physics": {"type": "integer"}, "events": {"type": "integer"}, "animNames": {"type": "array", "items": {"type": "string"}}, "error": {"type": "string"}}, "required": ["file", "ok"]}}),
             READ,
         ),
         (
             "inspect",
             "Detailed structural inspection of one skeleton file: header (version, bounds, fps), bones with parents and setup transforms, slots, skins with attachment kinds and sequence blocks, constraint names, event names, and a per-animation timeline census.",
             json!({"type": "object", "properties": {"path": path}, "required": ["path"]}),
+            inspect_output_schema(),
             READ,
         ),
         (
@@ -182,12 +203,14 @@ fn tool_specs() -> Vec<Spec> {
             "Transcode one skeleton file into the estate rig format plus torogao-motion-clip/2 clips: writes rig.json, clips/<anim>.clip.json and .sidecar.json, and summary.json under outdir, and returns the summary (rig hash, per-animation channels and typed losses).",
             json!({"type": "object", "properties": {"path": path, "outdir": path},
                 "required": ["path", "outdir"]}),
-            (false, false, true),
+            json!({"type": "object", "properties": {"file": {"type": "string"}, "sha256": {"type": "string"}, "version": {"type": "string"}, "rigHash": {"type": "string"}, "bones": {"type": "integer"}, "slots": {"type": "integer"}, "animations": {"type": "array", "items": {"type": "object", "properties": {"animation": {"type": "string"}, "channels": {"type": "integer"}, "losses": {"type": "array", "items": {"type": "object", "properties": {"code": {"type": "string"}}}}}, "required": ["animation", "channels", "losses"]}}}, "required": ["file", "sha256", "version", "rigHash", "bones", "slots", "animations"]}),
+            (false, true, true),
         ),
         (
             "verify",
             "Verifier-clause checks on one skeleton file: FK keyframe agreement, deform agreement, and bake consistency, reported per animation with check counts and max errors.",
             json!({"type": "object", "properties": {"path": path}, "required": ["path"]}),
+            json!({"type": "object", "properties": {"version": {"type": "string"}, "bones": {"type": "integer"}, "slots": {"type": "integer"}, "animations": {"type": "array", "items": {"type": "object", "properties": {"animation": {"type": "string"}, "fkChecks": {"type": "integer"}, "fkMaxErr": {"type": "number"}, "fkSkippedBones": {"type": "integer"}, "deformChecks": {"type": "integer"}, "deformMaxErr": {"type": "number"}, "deformTimelines": {"type": "integer"}, "deformKeyframes": {"type": "integer"}, "bakeMaxPosErr": {"type": "number"}}, "required": ["animation"]}}}, "required": ["version", "bones", "slots", "animations"]}),
             READ,
         ),
         (
@@ -195,6 +218,7 @@ fn tool_specs() -> Vec<Spec> {
             "Independent-oracle comparison: every parsed bone name of the skeleton must appear in the teardown dump text, in skeleton order. Returns the ordered match count and the missing names.",
             json!({"type": "object", "properties": {"path": path, "dump": path},
                 "required": ["path", "dump"]}),
+            json!({"type": "object", "properties": {"file": {"type": "string"}, "bones": {"type": "integer"}, "orderedNameMatches": {"type": "integer"}, "missing": {"type": "array", "items": {"type": "string"}}}, "required": ["file", "bones", "orderedNameMatches", "missing"]}),
             READ,
         ),
         (
@@ -202,12 +226,14 @@ fn tool_specs() -> Vec<Spec> {
             "The gate_compare surface: score a transcode output tree (outroot/<name>/{rig.json, clips/*.sidecar.json, summary.json}) against an oracle directory of Spine-editor JSON exports (oracle_dir/<name>.json) — physics field matches at 2e-4 tolerance, sequence attachment matches, sidecar timeline key counts, and PHYSICS_NOT_BAKED losses.",
             json!({"type": "object", "properties": {"outroot": path, "oracle_dir": path},
                 "required": ["outroot", "oracle_dir"]}),
+            json!({"type": "object", "properties": {"phys_fields_match": {"type": "integer"}, "phys_fields_mismatch": {"type": "integer"}, "phys_fields_oracle": {"type": "integer"}, "seq_att_match": {"type": "integer"}, "seq_att_mismatch": {"type": "integer"}, "seq_att_found": {"type": "integer"}, "phys_tl_keys": {"type": "integer"}, "seq_tl_keys": {"type": "integer"}, "files": {"type": "integer"}, "phys_not_baked": {"type": "integer"}}, "required": ["phys_fields_match", "phys_fields_mismatch", "phys_fields_oracle", "seq_att_match", "seq_att_mismatch", "seq_att_found", "phys_tl_keys", "seq_tl_keys", "files", "phys_not_baked"]}),
             READ,
         ),
         (
             "selftest",
             "Run the verifier-clause positive controls (hand-authored JSON and hand-constructed binary fixtures with known values, twin-run determinism, refusal controls) and return every check's outcome. Takes no arguments.",
             json!({"type": "object", "properties": {}}),
+            json!({"type": "object", "properties": {"checks": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "ok": {"type": "boolean"}, "detail": {"type": "string"}}, "required": ["name", "ok", "detail"]}}, "failures": {"type": "integer"}, "pass": {"type": "boolean"}}, "required": ["checks", "failures", "pass"]}),
             READ,
         ),
     ]
@@ -217,9 +243,12 @@ fn tool_definitions() -> Vec<Tool> {
     tool_specs()
         .into_iter()
         .map(
-            |(name, description, schema, (read_only, destructive, idempotent))| {
+            |(name, description, schema, output_schema, (read_only, destructive, idempotent))| {
                 let Value::Object(map) = schema else {
                     unreachable!("tool schemas are objects");
+                };
+                let Value::Object(output_map) = output_schema else {
+                    unreachable!("tool output schemas are objects");
                 };
                 let annotations = ToolAnnotations::from_raw(
                     None,
@@ -228,7 +257,9 @@ fn tool_definitions() -> Vec<Tool> {
                     Some(idempotent),
                     Some(false),
                 );
-                let mut tool = Tool::new(name, description, map).with_annotations(annotations);
+                let mut tool = Tool::new(name, description, map)
+                    .with_annotations(annotations)
+                    .with_raw_output_schema(std::sync::Arc::new(output_map));
                 if name == "inspect" {
                     // SEP-1865 resource discovery: hosts read the
                     // App link from the tool definition (tools/list).
@@ -248,7 +279,11 @@ pub fn tools_list_json() -> Value {
 
 fn render(result: Result<Value, ToolError>) -> CallToolResult {
     match result {
-        Ok(value) => CallToolResult::success(vec![ContentBlock::text(value.to_string())]),
+        // Success carries the handler's structured Value twice:
+        // as the text block (unchanged bytes) and as
+        // `structuredContent`, matching the declared outputSchema.
+        // Failures stay text-only isError results, by design.
+        Ok(value) => CallToolResult::structured(value),
         Err(e) => CallToolResult::error(vec![ContentBlock::text(e.to_payload())]),
     }
 }
@@ -308,6 +343,7 @@ impl ServerHandler for SpinaServer {
         capabilities.extensions = Some(extensions);
         info.capabilities = capabilities;
         info.server_info = server_info;
+        info.instructions = Some(INSTRUCTIONS.to_string());
         info
     }
 
@@ -335,6 +371,26 @@ impl ServerHandler for SpinaServer {
             resources: vec![app::tree_resource()],
             ..Default::default()
         })
+    }
+
+    async fn list_prompts(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListPromptsResult, ErrorData> {
+        // No prompts are defined; answer an empty list rather
+        // than method-not-found (capability doc §6 item 5).
+        Ok(ListPromptsResult::default())
+    }
+
+    async fn list_resource_templates(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListResourceTemplatesResult, ErrorData> {
+        // The one resource is a fixed URI with no template
+        // variables; answer an empty list (same item as above).
+        Ok(ListResourceTemplatesResult::default())
     }
 
     async fn read_resource(
