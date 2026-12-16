@@ -29,7 +29,12 @@ pub enum Ver {
 
 impl<'a> Reader<'a> {
     pub fn new(data: &'a [u8]) -> Self {
-        Reader { data, pos: 0, ctx: "header".into(), curve_on_last: false }
+        Reader {
+            data,
+            pos: 0,
+            ctx: "header".into(),
+            curve_on_last: false,
+        }
     }
     pub fn set_ctx(&mut self, ctx: &str) {
         if std::env::var_os("SPN_DEBUG").is_some() {
@@ -113,7 +118,10 @@ impl<'a> Reader<'a> {
         }
         let n = count - 1;
         if self.pos + n > self.data.len() {
-            return Err(format!("SPN-READ-EOF: string in {} at offset {}", self.ctx, self.pos));
+            return Err(format!(
+                "SPN-READ-EOF: string in {} at offset {}",
+                self.ctx, self.pos
+            ));
         }
         let s = String::from_utf8_lossy(&self.data[self.pos..self.pos + n]).into_owned();
         self.pos += n;
@@ -134,7 +142,10 @@ impl<'a> Reader<'a> {
     fn count(&mut self, what: &str) -> Result<usize, String> {
         let n = self.varint_pos()? as usize;
         if n > 1_000_000 {
-            return Err(format!("SPN-READ-COUNT: implausible {what} count {n} in {} at offset {}", self.ctx, self.pos));
+            return Err(format!(
+                "SPN-READ-COUNT: implausible {what} count {n} in {} at offset {}",
+                self.ctx, self.pos
+            ));
         }
         Ok(n)
     }
@@ -149,8 +160,16 @@ impl<'a> Reader<'a> {
         match self.byte()? {
             0 => Ok(Curve::Stepped),
             1 => Ok(Curve::Linear),
-            2 => Ok(Curve::Bezier([self.float()?, self.float()?, self.float()?, self.float()?])),
-            t => Err(format!("SPN-READ-CURVE: unknown curve type {t} in {} at offset {}", self.ctx, self.pos)),
+            2 => Ok(Curve::Bezier([
+                self.float()?,
+                self.float()?,
+                self.float()?,
+                self.float()?,
+            ])),
+            t => Err(format!(
+                "SPN-READ-CURVE: unknown curve type {t} in {} at offset {}",
+                self.ctx, self.pos
+            )),
         }
     }
 }
@@ -167,11 +186,12 @@ impl Ctx {
         if idx == 0 {
             return Ok(None);
         }
-        self.strings
-            .get(idx - 1)
-            .cloned()
-            .map(Some)
-            .ok_or_else(|| format!("SPN-READ-REFSTRING: index {idx} out of {} strings", self.strings.len()))
+        self.strings.get(idx - 1).cloned().map(Some).ok_or_else(|| {
+            format!(
+                "SPN-READ-REFSTRING: index {idx} out of {} strings",
+                self.strings.len()
+            )
+        })
     }
 }
 
@@ -220,7 +240,11 @@ pub fn read_skel(data: &[u8]) -> Result<SkeletonData, String> {
         let _images = r.string()?;
         let _audio = r.string()?;
     }
-    let mut ctx = Ctx { ver, nonessential, strings: Vec::new() };
+    let mut ctx = Ctx {
+        ver,
+        nonessential,
+        strings: Vec::new(),
+    };
     // --- shared strings ---
     r.set_ctx("strings");
     let scount = r.count("string")?;
@@ -270,8 +294,18 @@ pub fn read_skel(data: &[u8]) -> Result<SkeletonData, String> {
             let _ = r.boolean()?;
         }
         bones.push(BoneData {
-            name, parent, length, x: bx, y: by, rotation, scale_x, scale_y,
-            shear_x, shear_y, transform_mode, skin_required,
+            name,
+            parent,
+            length,
+            x: bx,
+            y: by,
+            rotation,
+            scale_x,
+            scale_y,
+            shear_x,
+            shear_y,
+            transform_mode,
+            skin_required,
         });
     }
     // --- slots ---
@@ -311,7 +345,14 @@ pub fn read_skel(data: &[u8]) -> Result<SkeletonData, String> {
             // the same always-0x01 profile).
             let _ = r.boolean()?;
         }
-        slots.push(SlotData { name, bone, color, dark, attachment, blend });
+        slots.push(SlotData {
+            name,
+            bone,
+            color,
+            dark,
+            attachment,
+            blend,
+        });
     }
     // --- IK constraints ---
     r.set_ctx("ik");
@@ -339,9 +380,16 @@ pub fn read_skel(data: &[u8]) -> Result<SkeletonData, String> {
             let flags = r.byte()?;
             let softness = if flags & 0x80 != 0 { r.float()? } else { 0.0 };
             iks.push(IkData {
-                name, order, skin_required: flags & 0x01 != 0, bones: bs, target,
-                mix: 1.0, softness, bend_positive: flags & 0x02 != 0,
-                compress: flags & 0x04 != 0, stretch: flags & 0x08 != 0,
+                name,
+                order,
+                skin_required: flags & 0x01 != 0,
+                bones: bs,
+                target,
+                mix: 1.0,
+                softness,
+                bend_positive: flags & 0x02 != 0,
+                compress: flags & 0x04 != 0,
+                stretch: flags & 0x08 != 0,
                 uniform: flags & 0x10 != 0,
             });
             continue;
@@ -362,8 +410,17 @@ pub fn read_skel(data: &[u8]) -> Result<SkeletonData, String> {
         let stretch = r.boolean()?;
         let uniform = r.boolean()?;
         iks.push(IkData {
-            name, order, skin_required, bones: bs, target, mix, softness,
-            bend_positive: bend > 0, compress, stretch, uniform,
+            name,
+            order,
+            skin_required,
+            bones: bs,
+            target,
+            mix,
+            softness,
+            bend_positive: bend > 0,
+            compress,
+            stretch,
+            uniform,
         });
     }
     // --- transform constraints ---
@@ -396,7 +453,11 @@ pub fn read_skel(data: &[u8]) -> Result<SkeletonData, String> {
             let target = r.varint_pos()? as usize;
             let mask_a = r.byte()?;
             let mut get = |r: &mut Reader, bit: u8| -> Result<f32, String> {
-                if mask_a & bit != 0 { r.float() } else { Ok(0.0) }
+                if mask_a & bit != 0 {
+                    r.float()
+                } else {
+                    Ok(0.0)
+                }
             };
             let offset_rotation = get(&mut r, 0x08)?;
             let offset_x = get(&mut r, 0x10)?;
@@ -405,7 +466,11 @@ pub fn read_skel(data: &[u8]) -> Result<SkeletonData, String> {
             let offset_scale_y = get(&mut r, 0x80)?;
             let mask_b = r.byte()?;
             let mut getb = |r: &mut Reader, bit: u8| -> Result<Option<f32>, String> {
-                if mask_b & bit != 0 { Ok(Some(r.float()?)) } else { Ok(None) }
+                if mask_b & bit != 0 {
+                    Ok(Some(r.float()?))
+                } else {
+                    Ok(None)
+                }
             };
             let offset_shear_y = getb(&mut r, 0x01)?.unwrap_or(0.0);
             let rotate_mix = getb(&mut r, 0x02)?.unwrap_or(1.0);
@@ -415,13 +480,28 @@ pub fn read_skel(data: &[u8]) -> Result<SkeletonData, String> {
             let _mix_scale_y = getb(&mut r, 0x20)?;
             let shear_mix = getb(&mut r, 0x40)?.unwrap_or(1.0);
             tcs.push(TransformData {
-                name, order, skin_required: mask_a & 0x01 != 0, bone, target,
-                local: false, relative: false,
-                offset_rotation, offset_x, offset_y, offset_scale_x,
-                offset_scale_y, offset_shear_y, rotate_mix, translate_mix,
-                scale_mix, shear_mix,
-                translate_mix_y: translate_mix, scale_mix_y: scale_mix,
-                local_source: false, local_target: false, properties_json: None,
+                name,
+                order,
+                skin_required: mask_a & 0x01 != 0,
+                bone,
+                target,
+                local: false,
+                relative: false,
+                offset_rotation,
+                offset_x,
+                offset_y,
+                offset_scale_x,
+                offset_scale_y,
+                offset_shear_y,
+                rotate_mix,
+                translate_mix,
+                scale_mix,
+                shear_mix,
+                translate_mix_y: translate_mix,
+                scale_mix_y: scale_mix,
+                local_source: false,
+                local_target: false,
+                properties_json: None,
             });
             continue;
         }
@@ -448,11 +528,28 @@ pub fn read_skel(data: &[u8]) -> Result<SkeletonData, String> {
         let _extra_a = r.float()?;
         let _extra_b = r.float()?;
         tcs.push(TransformData {
-            name, order, skin_required, bone, target, local, relative,
-            offset_rotation, offset_x, offset_y, offset_scale_x, offset_scale_y,
-            offset_shear_y, rotate_mix, translate_mix, scale_mix, shear_mix,
-            translate_mix_y: translate_mix, scale_mix_y: scale_mix,
-            local_source: local, local_target: false, properties_json: None,
+            name,
+            order,
+            skin_required,
+            bone,
+            target,
+            local,
+            relative,
+            offset_rotation,
+            offset_x,
+            offset_y,
+            offset_scale_x,
+            offset_scale_y,
+            offset_shear_y,
+            rotate_mix,
+            translate_mix,
+            scale_mix,
+            shear_mix,
+            translate_mix_y: translate_mix,
+            scale_mix_y: scale_mix,
+            local_source: local,
+            local_target: false,
+            properties_json: None,
         });
     }
     // --- path constraints ---
@@ -488,10 +585,19 @@ pub fn read_skel(data: &[u8]) -> Result<SkeletonData, String> {
             let translate_mix = r.float()?;
             let _mix_y = r.float()?;
             pcs.push(PathData {
-                name, order, skin_required, bones: bs, target_slot,
-                position_mode: modes & 0x03, spacing_mode: (modes >> 2) & 0x03,
-                rotate_mode: (modes >> 4) & 0x07, offset_rotation, position,
-                spacing, rotate_mix, translate_mix,
+                name,
+                order,
+                skin_required,
+                bones: bs,
+                target_slot,
+                position_mode: modes & 0x03,
+                spacing_mode: (modes >> 2) & 0x03,
+                rotate_mode: (modes >> 4) & 0x07,
+                offset_rotation,
+                position,
+                spacing,
+                rotate_mix,
+                translate_mix,
             });
             continue;
         }
@@ -511,9 +617,19 @@ pub fn read_skel(data: &[u8]) -> Result<SkeletonData, String> {
         let rotate_mix = r.float()?;
         let translate_mix = r.float()?;
         pcs.push(PathData {
-            name, order, skin_required, bones: bs, target_slot, position_mode,
-            spacing_mode, rotate_mode, offset_rotation, position, spacing,
-            rotate_mix, translate_mix,
+            name,
+            order,
+            skin_required,
+            bones: bs,
+            target_slot,
+            position_mode,
+            spacing_mode,
+            rotate_mode,
+            offset_rotation,
+            position,
+            spacing,
+            rotate_mix,
+            translate_mix,
         });
     }
     // --- physics constraints (4.2) ---
@@ -539,23 +655,45 @@ pub fn read_skel(data: &[u8]) -> Result<SkeletonData, String> {
             let mut pd = PhysicsData::basic(name, order, bone);
             let mask1 = r.byte()?;
             pd.skin_required = mask1 & 0x01 != 0;
-            if mask1 & 0x02 != 0 { pd.x = Some(r.float()?); }
-            if mask1 & 0x04 != 0 { pd.y = Some(r.float()?); }
-            if mask1 & 0x08 != 0 { pd.rotate = Some(r.float()?); }
-            if mask1 & 0x10 != 0 { pd.scale_x = Some(r.float()?); }
-            if mask1 & 0x20 != 0 { pd.shear_x = Some(r.float()?); }
-            if mask1 & 0x40 != 0 { pd.scale_y = Some(r.float()?); }
+            if mask1 & 0x02 != 0 {
+                pd.x = Some(r.float()?);
+            }
+            if mask1 & 0x04 != 0 {
+                pd.y = Some(r.float()?);
+            }
+            if mask1 & 0x08 != 0 {
+                pd.rotate = Some(r.float()?);
+            }
+            if mask1 & 0x10 != 0 {
+                pd.scale_x = Some(r.float()?);
+            }
+            if mask1 & 0x20 != 0 {
+                pd.shear_x = Some(r.float()?);
+            }
+            if mask1 & 0x40 != 0 {
+                pd.scale_y = Some(r.float()?);
+            }
             let mask2 = r.byte()?;
-            if mask2 & 0x04 != 0 { pd.inertia = Some(r.float()?); }
-            if mask2 & 0x08 != 0 { pd.strength = Some(r.float()?); }
-            if mask2 & 0x10 != 0 { pd.damping = Some(r.float()?); }
-            if mask1 & 0x80 != 0 { pd.mass_inverse = Some(r.float()?); }
+            if mask2 & 0x04 != 0 {
+                pd.inertia = Some(r.float()?);
+            }
+            if mask2 & 0x08 != 0 {
+                pd.strength = Some(r.float()?);
+            }
+            if mask2 & 0x10 != 0 {
+                pd.damping = Some(r.float()?);
+            }
+            if mask1 & 0x80 != 0 {
+                pd.mass_inverse = Some(r.float()?);
+            }
             if mask2 & 0x20 != 0 {
                 pd.wind = Some(r.float()?);
                 pd.gravity = Some(r.float()?);
             }
             let mask3 = r.byte()?;
-            if mask3 & 0x80 != 0 { pd.mix = Some(r.float()?); }
+            if mask3 & 0x80 != 0 {
+                pd.mix = Some(r.float()?);
+            }
             physics.push(pd);
         }
     }
@@ -571,7 +709,9 @@ pub fn read_skel(data: &[u8]) -> Result<SkeletonData, String> {
     // rewind to the skins start and retry with the deviant skin
     // grammar; if both fail, the error names the skin grammar.
     let skins_start = r.pos;
-    let read_tail = |r: &mut Reader, deviant_skin: bool| -> Result<(Vec<Skin>, Vec<EventData>, Vec<Animation>), String> {
+    let read_tail = |r: &mut Reader,
+                     deviant_skin: bool|
+     -> Result<(Vec<Skin>, Vec<EventData>, Vec<Animation>), String> {
         r.set_ctx("default skin");
         let mut skins = Vec::new();
         let default_skin = if ver == Ver::V42 {
@@ -596,21 +736,35 @@ pub fn read_skel(data: &[u8]) -> Result<SkeletonData, String> {
             };
             let mut skin = Skin {
                 name,
-                bones: vec![], ik: vec![], transform: vec![], path: vec![], physics: vec![],
+                bones: vec![],
+                ik: vec![],
+                transform: vec![],
+                path: vec![],
+                physics: vec![],
                 attachments: vec![],
             };
             if ver != Ver::V38 {
                 let nb = r.count("skin bone")?;
-                for _ in 0..nb { skin.bones.push(r.varint_pos()? as usize); }
+                for _ in 0..nb {
+                    skin.bones.push(r.varint_pos()? as usize);
+                }
                 let ni = r.count("skin ik")?;
-                for _ in 0..ni { skin.ik.push(r.varint_pos()? as usize); }
+                for _ in 0..ni {
+                    skin.ik.push(r.varint_pos()? as usize);
+                }
                 let nt = r.count("skin transform")?;
-                for _ in 0..nt { skin.transform.push(r.varint_pos()? as usize); }
+                for _ in 0..nt {
+                    skin.transform.push(r.varint_pos()? as usize);
+                }
                 let np = r.count("skin path")?;
-                for _ in 0..np { skin.path.push(r.varint_pos()? as usize); }
+                for _ in 0..np {
+                    skin.path.push(r.varint_pos()? as usize);
+                }
                 if ver == Ver::V42 {
                     let nph = r.count("skin physics")?;
-                    for _ in 0..nph { skin.physics.push(r.varint_pos()? as usize); }
+                    for _ in 0..nph {
+                        skin.physics.push(r.varint_pos()? as usize);
+                    }
                 }
             }
             let filled = if ver == Ver::V42 {
@@ -661,18 +815,34 @@ pub fn read_skel(data: &[u8]) -> Result<SkeletonData, String> {
             } else {
                 (1.0, 0.0)
             };
-            events.push(EventData { name, int, float, string, audio, volume, balance });
+            events.push(EventData {
+                name,
+                int,
+                float,
+                string,
+                audio,
+                volume,
+                balance,
+            });
         }
         let mut skel = SkeletonData {
             version: version.clone(),
             hash: hash.clone(),
-            x, y, width, height,
+            x,
+            y,
+            width,
+            height,
             fps,
             reference_scale,
-            bones: bones.clone(), slots: slots.clone(), ik: iks.clone(),
-            transform: tcs.clone(), path: pcs.clone(), physics: physics.clone(),
+            bones: bones.clone(),
+            slots: slots.clone(),
+            ik: iks.clone(),
+            transform: tcs.clone(),
+            path: pcs.clone(),
+            physics: physics.clone(),
             slider: Vec::new(),
-            skins, events,
+            skins,
+            events,
             animations: Vec::new(),
         };
         // --- animations ---
@@ -698,7 +868,8 @@ pub fn read_skel(data: &[u8]) -> Result<SkeletonData, String> {
                 }
             }
             if dev_err.is_none() && r.pos != data.len() {
-                dev_err = Some(format!(
+                dev_err =
+                    Some(format!(
                     "SPN-READ-TRAILING: deviant parse left {} unconsumed bytes at offset {} of {}",
                     data.len() - r.pos, r.pos, data.len()
                 ));
@@ -737,7 +908,9 @@ pub fn read_skel(data: &[u8]) -> Result<SkeletonData, String> {
         if r.pos != data.len() {
             return Err(format!(
                 "SPN-READ-TRAILING: {} unconsumed bytes at offset {} of {}",
-                data.len() - r.pos, r.pos, data.len()
+                data.len() - r.pos,
+                r.pos,
+                data.len()
             ));
         }
         Ok((skel.skins, skel.events, skel.animations))
@@ -762,12 +935,22 @@ pub fn read_skel(data: &[u8]) -> Result<SkeletonData, String> {
     let skel = SkeletonData {
         version: version.clone(),
         hash,
-        x, y, width, height,
+        x,
+        y,
+        width,
+        height,
         fps,
         reference_scale,
-        bones, slots, ik: iks, transform: tcs, path: pcs, physics,
+        bones,
+        slots,
+        ik: iks,
+        transform: tcs,
+        path: pcs,
+        physics,
         slider: Vec::new(),
-        skins, events, animations,
+        skins,
+        events,
+        animations,
     };
     Ok(skel)
 }
@@ -779,7 +962,10 @@ fn sniff_header(r: &mut Reader) -> Result<(String, String), String> {
         r.pos = 8;
         if let Ok(Some(v)) = r.string() {
             if v.len() >= 3 && v.as_bytes()[1] == b'.' && v.starts_with('4') {
-                let hash = r.data[0..8].iter().map(|b| format!("{b:02x}")).collect::<String>();
+                let hash = r.data[0..8]
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect::<String>();
                 return Ok((hash, v));
             }
         }
@@ -811,7 +997,9 @@ fn read_vertices(r: &mut Reader, ctx: &Ctx, vertex_count: usize) -> Result<Verti
         for _ in 0..vertex_count {
             let nb = r.varint_pos()? as usize;
             if nb > 4096 {
-                return Err(format!("SPN-READ-COUNT: implausible vertex bone count {nb}"));
+                return Err(format!(
+                    "SPN-READ-COUNT: implausible vertex bone count {nb}"
+                ));
             }
             let mut infl = Vec::with_capacity(cap(nb));
             for _ in 0..nb {
@@ -827,7 +1015,11 @@ fn read_vertices(r: &mut Reader, ctx: &Ctx, vertex_count: usize) -> Result<Verti
     }
 }
 
-fn read_vertices_v42(r: &mut Reader, vertex_count: usize, weighted: bool) -> Result<Vertices, String> {
+fn read_vertices_v42(
+    r: &mut Reader,
+    vertex_count: usize,
+    weighted: bool,
+) -> Result<Vertices, String> {
     // 4.2 vertex blocks carry no leading weighted bool — the flag is a
     // bit of the attachment type byte (which bit depends on the
     // attachment type; see read_attachment_v42).
@@ -842,7 +1034,9 @@ fn read_vertices_v42(r: &mut Reader, vertex_count: usize, weighted: bool) -> Res
         for _ in 0..vertex_count {
             let nb = r.varint_pos()? as usize;
             if nb > 4096 {
-                return Err(format!("SPN-READ-COUNT: implausible vertex bone count {nb}"));
+                return Err(format!(
+                    "SPN-READ-COUNT: implausible vertex bone count {nb}"
+                ));
             }
             let mut infl = Vec::with_capacity(cap(nb));
             for _ in 0..nb {
@@ -861,18 +1055,26 @@ fn read_vertices_v42(r: &mut Reader, vertex_count: usize, weighted: bool) -> Res
 fn read_skin_attachments_v42(r: &mut Reader, ctx: &Ctx, skin_name: &str) -> Result<Skin, String> {
     let mut skin = Skin {
         name: skin_name.to_string(),
-        bones: vec![], ik: vec![], transform: vec![], path: vec![], physics: vec![],
+        bones: vec![],
+        ik: vec![],
+        transform: vec![],
+        path: vec![],
+        physics: vec![],
         attachments: vec![],
     };
     let slot_count = r.varint_pos()? as usize;
     if slot_count > 100_000 {
-        return Err(format!("SPN-READ-COUNT: implausible skin slot count {slot_count}"));
+        return Err(format!(
+            "SPN-READ-COUNT: implausible skin slot count {slot_count}"
+        ));
     }
     for _ in 0..slot_count {
         let slot = r.varint_pos()? as usize;
         let att_count = r.varint_pos()? as usize;
         if att_count > 100_000 {
-            return Err(format!("SPN-READ-COUNT: implausible attachment count {att_count}"));
+            return Err(format!(
+                "SPN-READ-COUNT: implausible attachment count {att_count}"
+            ));
         }
         for _ in 0..att_count {
             let placeholder = ctx.ref_string(r)?.unwrap_or_default();
@@ -883,7 +1085,11 @@ fn read_skin_attachments_v42(r: &mut Reader, ctx: &Ctx, skin_name: &str) -> Resu
     Ok(skin)
 }
 
-fn read_attachment_v42(r: &mut Reader, ctx: &Ctx, placeholder: &str) -> Result<(String, Attachment), String> {
+fn read_attachment_v42(
+    r: &mut Reader,
+    ctx: &Ctx,
+    placeholder: &str,
+) -> Result<(String, Attachment), String> {
     // 4.2 skin attachment entries (byte-adjudicated on the Fuckstone
     // payloads, FUCKSTONE-DELTA.md §3f; validated field-for-field
     // against a data-level oracle over all 63 skeletons): after the
@@ -930,15 +1136,28 @@ fn read_attachment_v42(r: &mut Reader, ctx: &Ctx, placeholder: &str) -> Result<(
             let start = r.varint_pos()?;
             let digits = r.varint_pos()?;
             let setup = r.varint_pos()?;
-            Ok(Some(SequenceData { count, start, digits: Some(digits), setup: Some(setup) }))
+            Ok(Some(SequenceData {
+                count,
+                start,
+                digits: Some(digits),
+                setup: Some(setup),
+            }))
         } else {
             Ok(None)
         }
     };
     match typ {
         0 => {
-            let name_ref = if tb & 0x08 != 0 { ctx.ref_string(r)? } else { None };
-            let path = if tb & 0x10 != 0 { ctx.ref_string(r)? } else { None };
+            let name_ref = if tb & 0x08 != 0 {
+                ctx.ref_string(r)?
+            } else {
+                None
+            };
+            let path = if tb & 0x10 != 0 {
+                ctx.ref_string(r)?
+            } else {
+                None
+            };
             let sequence = read_seq(r)?;
             let rotation = if tb & 0x80 != 0 { r.float()? } else { 0.0 };
             let x = r.float()?;
@@ -948,17 +1167,37 @@ fn read_attachment_v42(r: &mut Reader, ctx: &Ctx, placeholder: &str) -> Result<(
             let width = r.float()?;
             let height = r.float()?;
             let name = name_ref.unwrap_or_else(|| placeholder.to_string());
-            Ok((name, Attachment::Region {
-                path, x, y, scale_x, scale_y, rotation, width, height,
-                color: [1.0, 1.0, 1.0, 1.0], sequence, seq_name: None,
-            }))
+            Ok((
+                name,
+                Attachment::Region {
+                    path,
+                    x,
+                    y,
+                    scale_x,
+                    scale_y,
+                    rotation,
+                    width,
+                    height,
+                    color: [1.0, 1.0, 1.0, 1.0],
+                    sequence,
+                    seq_name: None,
+                },
+            ))
         }
         2 => {
             if tb & 0x08 != 0 {
                 let _variant_ref = ctx.ref_string(r)?;
             }
-            let path = if tb & 0x10 != 0 { ctx.ref_string(r)? } else { None };
-            let color = if tb & 0x20 != 0 { r.color()? } else { [1.0, 1.0, 1.0, 1.0] };
+            let path = if tb & 0x10 != 0 {
+                ctx.ref_string(r)?
+            } else {
+                None
+            };
+            let color = if tb & 0x20 != 0 {
+                r.color()?
+            } else {
+                [1.0, 1.0, 1.0, 1.0]
+            };
             let sequence = read_seq(r)?;
             let hull = r.varint_pos()? as usize;
             let vertex_count = r.varint_pos()? as usize;
@@ -984,24 +1223,48 @@ fn read_attachment_v42(r: &mut Reader, ctx: &Ctx, placeholder: &str) -> Result<(
             }
             let width = r.float()?;
             let height = r.float()?;
-            Ok((placeholder.to_string(), Attachment::Mesh {
-                path, color, uvs, triangles, vertices, hull, edges, width, height, sequence,
-            }))
+            Ok((
+                placeholder.to_string(),
+                Attachment::Mesh {
+                    path,
+                    color,
+                    uvs,
+                    triangles,
+                    vertices,
+                    hull,
+                    edges,
+                    width,
+                    height,
+                    sequence,
+                },
+            ))
         }
         3 => {
             if tb & 0x08 != 0 {
                 let _variant_ref = ctx.ref_string(r)?;
             }
-            let path = if tb & 0x10 != 0 { ctx.ref_string(r)? } else { None };
+            let path = if tb & 0x10 != 0 {
+                ctx.ref_string(r)?
+            } else {
+                None
+            };
             let skin_idx = r.varint_pos()?;
             let parent = ctx.ref_string(r)?.unwrap_or_default();
             let width = r.float()?;
             let height = r.float()?;
-            Ok((placeholder.to_string(), Attachment::LinkedMesh {
-                path, color: [1.0, 1.0, 1.0, 1.0],
-                skin: Some(format!("\u{1}{skin_idx}")), parent,
-                deform: tb & 0x80 != 0, width, height, seq_name: None,
-            }))
+            Ok((
+                placeholder.to_string(),
+                Attachment::LinkedMesh {
+                    path,
+                    color: [1.0, 1.0, 1.0, 1.0],
+                    skin: Some(format!("\u{1}{skin_idx}")),
+                    parent,
+                    deform: tb & 0x80 != 0,
+                    width,
+                    height,
+                    seq_name: None,
+                },
+            ))
         }
         4 => {
             let vertex_count = r.varint_pos()? as usize;
@@ -1011,54 +1274,104 @@ fn read_attachment_v42(r: &mut Reader, ctx: &Ctx, placeholder: &str) -> Result<(
                 lengths.push(r.float()?);
             }
             let color = r.color()?;
-            Ok((placeholder.to_string(), Attachment::Path {
-                closed: tb & 0x08 != 0, constant_speed: tb & 0x20 != 0,
-                vertex_count, vertices, lengths, color,
-            }))
+            Ok((
+                placeholder.to_string(),
+                Attachment::Path {
+                    closed: tb & 0x08 != 0,
+                    constant_speed: tb & 0x20 != 0,
+                    vertex_count,
+                    vertices,
+                    lengths,
+                    color,
+                },
+            ))
         }
         6 => {
             let end_slot = r.varint_pos()? as usize;
             let vertex_count = r.varint_pos()? as usize;
             let vertices = read_vertices_v42(r, vertex_count, tb & 0x10 != 0)?;
             let color = r.color()?;
-            Ok((placeholder.to_string(), Attachment::Clipping {
-                end_slot, vertex_count, vertices, color,
-            }))
+            Ok((
+                placeholder.to_string(),
+                Attachment::Clipping {
+                    end_slot,
+                    vertex_count,
+                    vertices,
+                    color,
+                },
+            ))
         }
         1 => {
             let vertex_count = r.varint_pos()? as usize;
             let vertices = read_vertices_v42(r, vertex_count, tb & 0x80 != 0)?;
-            let color = if tb & 0x20 != 0 { r.color()? } else { [0.376, 0.941, 0.0, 1.0] };
-            Ok((placeholder.to_string(), Attachment::BoundingBox {
-                vertex_count, vertices, color,
-            }))
+            let color = if tb & 0x20 != 0 {
+                r.color()?
+            } else {
+                [0.376, 0.941, 0.0, 1.0]
+            };
+            Ok((
+                placeholder.to_string(),
+                Attachment::BoundingBox {
+                    vertex_count,
+                    vertices,
+                    color,
+                },
+            ))
         }
         5 => {
             let rotation = if tb & 0x80 != 0 { r.float()? } else { 0.0 };
             let x = r.float()?;
             let y = r.float()?;
-            let color = if tb & 0x20 != 0 { r.color()? } else { [0.945, 0.941, 0.0, 1.0] };
-            Ok((placeholder.to_string(), Attachment::Point { x, y, rotation, color }))
+            let color = if tb & 0x20 != 0 {
+                r.color()?
+            } else {
+                [0.945, 0.941, 0.0, 1.0]
+            };
+            Ok((
+                placeholder.to_string(),
+                Attachment::Point {
+                    x,
+                    y,
+                    rotation,
+                    color,
+                },
+            ))
         }
-        t => Err(format!("SPN-READ-ATTACHMENT: unknown attachment type {t} at offset {}", r.pos)),
+        t => Err(format!(
+            "SPN-READ-ATTACHMENT: unknown attachment type {t} at offset {}",
+            r.pos
+        )),
     }
 }
 
-fn read_skin_attachments(r: &mut Reader, ctx: &Ctx, skin_name: &str, deviant_skin: bool) -> Result<Skin, String> {
+fn read_skin_attachments(
+    r: &mut Reader,
+    ctx: &Ctx,
+    skin_name: &str,
+    deviant_skin: bool,
+) -> Result<Skin, String> {
     let mut skin = Skin {
         name: skin_name.to_string(),
-        bones: vec![], ik: vec![], transform: vec![], path: vec![], physics: vec![],
+        bones: vec![],
+        ik: vec![],
+        transform: vec![],
+        path: vec![],
+        physics: vec![],
         attachments: vec![],
     };
     let slot_count = r.varint_pos()? as usize;
     if slot_count > 100_000 {
-        return Err(format!("SPN-READ-COUNT: implausible skin slot count {slot_count}"));
+        return Err(format!(
+            "SPN-READ-COUNT: implausible skin slot count {slot_count}"
+        ));
     }
     for _ in 0..slot_count {
         let slot = r.varint_pos()? as usize;
         let att_count = r.varint_pos()? as usize;
         if att_count > 100_000 {
-            return Err(format!("SPN-READ-COUNT: implausible attachment count {att_count}"));
+            return Err(format!(
+                "SPN-READ-COUNT: implausible attachment count {att_count}"
+            ));
         }
         for _ in 0..att_count {
             let placeholder = ctx.ref_string(r)?.unwrap_or_default();
@@ -1078,7 +1391,12 @@ fn read_skin_attachments(r: &mut Reader, ctx: &Ctx, skin_name: &str, deviant_ski
     Ok(skin)
 }
 
-fn read_attachment(r: &mut Reader, ctx: &Ctx, atype: u8, deviant_skin: bool) -> Result<Attachment, String> {
+fn read_attachment(
+    r: &mut Reader,
+    ctx: &Ctx,
+    atype: u8,
+    deviant_skin: bool,
+) -> Result<Attachment, String> {
     match atype {
         0 => {
             // region
@@ -1094,15 +1412,39 @@ fn read_attachment(r: &mut Reader, ctx: &Ctx, atype: u8, deviant_skin: bool) -> 
             // Deviant-4.1 skin grammar (byte-adjudicated 2026-12-08 on
             // the Elven Watcher family): a sequence refstring follows
             // the region color. Null in every corpus specimen.
-            let seq_name = if deviant_skin { ctx.ref_string(r)? } else { None };
-            Ok(Attachment::Region { path, x, y, scale_x, scale_y, rotation, width, height, color, sequence: None, seq_name })
+            let seq_name = if deviant_skin {
+                ctx.ref_string(r)?
+            } else {
+                None
+            };
+            Ok(Attachment::Region {
+                path,
+                x,
+                y,
+                scale_x,
+                scale_y,
+                rotation,
+                width,
+                height,
+                color,
+                sequence: None,
+                seq_name,
+            })
         }
         1 => {
             // bounding box
             let vertex_count = r.varint_pos()? as usize;
             let vertices = read_vertices(r, ctx, vertex_count)?;
-            let color = if ctx.nonessential { r.color()? } else { [0.376, 0.941, 0.0, 1.0] };
-            Ok(Attachment::BoundingBox { vertex_count, vertices, color })
+            let color = if ctx.nonessential {
+                r.color()?
+            } else {
+                [0.376, 0.941, 0.0, 1.0]
+            };
+            Ok(Attachment::BoundingBox {
+                vertex_count,
+                vertices,
+                color,
+            })
         }
         2 => {
             // mesh
@@ -1154,7 +1496,18 @@ fn read_attachment(r: &mut Reader, ctx: &Ctx, atype: u8, deviant_skin: bool) -> 
                 width = r.float()?;
                 height = r.float()?;
             }
-            Ok(Attachment::Mesh { path, color, uvs, triangles, vertices, hull, edges, width, height, sequence: None })
+            Ok(Attachment::Mesh {
+                path,
+                color,
+                uvs,
+                triangles,
+                vertices,
+                hull,
+                edges,
+                width,
+                height,
+                sequence: None,
+            })
         }
         3 => {
             // linked mesh
@@ -1178,7 +1531,16 @@ fn read_attachment(r: &mut Reader, ctx: &Ctx, atype: u8, deviant_skin: bool) -> 
             } else {
                 (0.0, 0.0)
             };
-            Ok(Attachment::LinkedMesh { path, color, skin, parent, deform, width, height, seq_name })
+            Ok(Attachment::LinkedMesh {
+                path,
+                color,
+                skin,
+                parent,
+                deform,
+                width,
+                height,
+                seq_name,
+            })
         }
         4 => {
             // path
@@ -1190,16 +1552,36 @@ fn read_attachment(r: &mut Reader, ctx: &Ctx, atype: u8, deviant_skin: bool) -> 
             for _ in 0..vertex_count / 3 {
                 lengths.push(r.float()?);
             }
-            let color = if ctx.nonessential { r.color()? } else { [1.0, 0.498, 0.0, 1.0] };
-            Ok(Attachment::Path { closed, constant_speed, vertex_count, vertices, lengths, color })
+            let color = if ctx.nonessential {
+                r.color()?
+            } else {
+                [1.0, 0.498, 0.0, 1.0]
+            };
+            Ok(Attachment::Path {
+                closed,
+                constant_speed,
+                vertex_count,
+                vertices,
+                lengths,
+                color,
+            })
         }
         5 => {
             // point
             let rotation = r.float()?;
             let x = r.float()?;
             let y = r.float()?;
-            let color = if ctx.nonessential { r.color()? } else { [0.945, 0.941, 0.0, 1.0] };
-            Ok(Attachment::Point { x, y, rotation, color })
+            let color = if ctx.nonessential {
+                r.color()?
+            } else {
+                [0.945, 0.941, 0.0, 1.0]
+            };
+            Ok(Attachment::Point {
+                x,
+                y,
+                rotation,
+                color,
+            })
         }
         6 => {
             // clipping. The end slot is a varint in 4.1 (byte-verified
@@ -1214,10 +1596,22 @@ fn read_attachment(r: &mut Reader, ctx: &Ctx, atype: u8, deviant_skin: bool) -> 
             };
             let vertex_count = r.varint_pos()? as usize;
             let vertices = read_vertices(r, ctx, vertex_count)?;
-            let color = if ctx.nonessential { r.color()? } else { [0.808, 0.227, 0.227, 1.0] };
-            Ok(Attachment::Clipping { end_slot, vertex_count, vertices, color })
+            let color = if ctx.nonessential {
+                r.color()?
+            } else {
+                [0.808, 0.227, 0.227, 1.0]
+            };
+            Ok(Attachment::Clipping {
+                end_slot,
+                vertex_count,
+                vertices,
+                color,
+            })
         }
-        t => Err(format!("SPN-READ-ATTACHMENT: unknown attachment type {t} at offset {}", r.pos)),
+        t => Err(format!(
+            "SPN-READ-ATTACHMENT: unknown attachment type {t} at offset {}",
+            r.pos
+        )),
     }
 }
 
@@ -1226,7 +1620,9 @@ fn read_animation(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<Anim
     let mut anim = Animation::default();
     anim.name = r.string_req()?;
     r.set_ctx(&format!("animation {}", anim.name));
-    if std::env::var_os("SPN_DEBUG").is_some() { eprintln!("SPN-DBG anim {:?} starts off={}", anim.name, r.pos); }
+    if std::env::var_os("SPN_DEBUG").is_some() {
+        eprintln!("SPN-DBG anim {:?} starts off={}", anim.name, r.pos);
+    }
     if ver == Ver::V41 || ver == Ver::V42 {
         // 4.1 animations carry a leading varint (total timeline count)
         // before the slot timelines — byte-verified on CG_01 "A1_None":
@@ -1245,12 +1641,19 @@ fn read_animation(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<Anim
     for _ in 0..slot_count {
         let slot = r.varint_pos()? as usize;
         let tl_count = r.count("slot timeline")?;
-        if std::env::var_os("SPN_DEBUG").is_some() { eprintln!("SPN-DBG slot {} tls={} off={}", slot, tl_count, r.pos); }
+        if std::env::var_os("SPN_DEBUG").is_some() {
+            eprintln!("SPN-DBG slot {} tls={} off={}", slot, tl_count, r.pos);
+        }
         let mut tls = Vec::with_capacity(cap(tl_count));
         for _ in 0..tl_count {
             let ttype = r.byte()?;
             let frames = r.count("slot keyframe")?;
-            if std::env::var_os("SPN_DEBUG").is_some() { eprintln!("SPN-DBG slot-tl type={} frames={} off={}", ttype, frames, r.pos); }
+            if std::env::var_os("SPN_DEBUG").is_some() {
+                eprintln!(
+                    "SPN-DBG slot-tl type={} frames={} off={}",
+                    ttype, frames, r.pos
+                );
+            }
             match ttype {
                 0 => {
                     let mut keys = Vec::with_capacity(cap(frames));
@@ -1278,7 +1681,11 @@ fn read_animation(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<Anim
                         let light = r.color()?;
                         let dark = r.color()?;
                         let curve = r.curve(i + 1 == frames)?;
-                        keys.push(Key { time, value: (light, dark), curve });
+                        keys.push(Key {
+                            time,
+                            value: (light, dark),
+                            curve,
+                        });
                     }
                     tls.push(SlotTimeline::TwoColor(keys));
                 }
@@ -1289,7 +1696,11 @@ fn read_animation(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<Anim
                         let time = r.float()?;
                         let c = r.color()?;
                         let curve = r.curve(i + 1 == frames)?;
-                        keys.push(Key { time, value: [c[0], c[1], c[2]], curve });
+                        keys.push(Key {
+                            time,
+                            value: [c[0], c[1], c[2]],
+                            curve,
+                        });
                     }
                     tls.push(SlotTimeline::Rgb(keys));
                 }
@@ -1304,7 +1715,12 @@ fn read_animation(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<Anim
                     }
                     tls.push(SlotTimeline::Alpha(keys));
                 }
-                t => return Err(format!("SPN-READ-SLOT-TIMELINE: unknown type {t} in {}", anim.name)),
+                t => {
+                    return Err(format!(
+                        "SPN-READ-SLOT-TIMELINE: unknown type {t} in {}",
+                        anim.name
+                    ))
+                }
             }
         }
         anim.slots.insert(slot, tls);
@@ -1314,12 +1730,19 @@ fn read_animation(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<Anim
     for _ in 0..bone_count {
         let bone = r.varint_pos()? as usize;
         let tl_count = r.count("bone timeline")?;
-        if std::env::var_os("SPN_DEBUG").is_some() { eprintln!("SPN-DBG bone {} tls={} off={}", bone, tl_count, r.pos); }
+        if std::env::var_os("SPN_DEBUG").is_some() {
+            eprintln!("SPN-DBG bone {} tls={} off={}", bone, tl_count, r.pos);
+        }
         let mut tls = Vec::with_capacity(cap(tl_count));
         for _ in 0..tl_count {
             let ttype = r.byte()?;
             let frames = r.count("bone keyframe")?;
-            if std::env::var_os("SPN_DEBUG").is_some() { eprintln!("SPN-DBG bone-tl type={} frames={} off={}", ttype, frames, r.pos); }
+            if std::env::var_os("SPN_DEBUG").is_some() {
+                eprintln!(
+                    "SPN-DBG bone-tl type={} frames={} off={}",
+                    ttype, frames, r.pos
+                );
+            }
             let read2 = |r: &mut Reader, frames: usize| -> Result<Vec<Key2>, String> {
                 let mut keys = Vec::with_capacity(cap(frames));
                 for i in 0..frames {
@@ -1327,7 +1750,11 @@ fn read_animation(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<Anim
                     let x = r.float()?;
                     let y = r.float()?;
                     let curve = r.curve(i + 1 == frames)?;
-                    keys.push(Key { time, value: (x, y), curve });
+                    keys.push(Key {
+                        time,
+                        value: (x, y),
+                        curve,
+                    });
                 }
                 Ok(keys)
             };
@@ -1337,7 +1764,11 @@ fn read_animation(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<Anim
                     let time = r.float()?;
                     let v = r.float()?;
                     let curve = r.curve(i + 1 == frames)?;
-                    keys.push(Key { time, value: v, curve });
+                    keys.push(Key {
+                        time,
+                        value: v,
+                        curve,
+                    });
                 }
                 Ok(keys)
             };
@@ -1352,7 +1783,12 @@ fn read_animation(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<Anim
                 7 if ver == Ver::V42 => tls.push(BoneTimeline::ScaleY(read1(r, frames)?)),
                 8 if ver == Ver::V42 => tls.push(BoneTimeline::ShearX(read1(r, frames)?)),
                 9 if ver == Ver::V42 => tls.push(BoneTimeline::ShearY(read1(r, frames)?)),
-                t => return Err(format!("SPN-READ-BONE-TIMELINE: unknown type {t} in {}", anim.name)),
+                t => {
+                    return Err(format!(
+                        "SPN-READ-BONE-TIMELINE: unknown type {t} in {}",
+                        anim.name
+                    ))
+                }
             }
         }
         anim.bones.insert(bone, tls);
@@ -1378,7 +1814,15 @@ fn read_animation(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<Anim
                 (compress, stretch)
             };
             let curve = r.curve(i + 1 == frames)?;
-            keys.push(IkKey { time, mix, softness, bend_positive: bend > 0, compress, stretch, curve });
+            keys.push(IkKey {
+                time,
+                mix,
+                softness,
+                bend_positive: bend > 0,
+                compress,
+                stretch,
+                curve,
+            });
         }
         anim.ik.push((idx, keys));
     }
@@ -1395,7 +1839,14 @@ fn read_animation(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<Anim
             let scale_mix = r.float()?;
             let shear_mix = r.float()?;
             let curve = r.curve(i + 1 == frames)?;
-            keys.push(TransformKey::new(time, rotate_mix, translate_mix, scale_mix, shear_mix, curve));
+            keys.push(TransformKey::new(
+                time,
+                rotate_mix,
+                translate_mix,
+                scale_mix,
+                shear_mix,
+                curve,
+            ));
         }
         anim.transform.push((idx, keys));
     }
@@ -1438,9 +1889,16 @@ fn read_animation(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<Anim
                     // all but "reset" (type 6) carry one float value
                     let v = if ttype != 6 { r.float()? } else { 0.0 };
                     let curve = r.curve(i + 1 == frames)?;
-                    keys.push(Key { time, value: v, curve });
+                    keys.push(Key {
+                        time,
+                        value: v,
+                        curve,
+                    });
                 }
-                props.push(PhysicsTimeline { property: format!("type{ttype}"), keys });
+                props.push(PhysicsTimeline {
+                    property: format!("type{ttype}"),
+                    keys,
+                });
             }
             anim.physics.push((idx, props));
         }
@@ -1499,7 +1957,12 @@ fn read_animation(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<Anim
                         }
                     };
                     let curve = r.curve(i + 1 == frames)?;
-                    keys.push(DeformKey { time, offset, vertices, curve });
+                    keys.push(DeformKey {
+                        time,
+                        offset,
+                        vertices,
+                        curve,
+                    });
                 }
                 anim.deform.push((skin_idx, slot, name, keys));
             }
@@ -1530,7 +1993,11 @@ fn read_animation(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<Anim
         let has_string = r.boolean()?;
         let string = if has_string { r.string()? } else { None };
         // volume/balance are stored when the event definition has audio
-        let has_audio = skel.events.get(idx).map(|e| e.audio.is_some()).unwrap_or(false);
+        let has_audio = skel
+            .events
+            .get(idx)
+            .map(|e| e.audio.is_some())
+            .unwrap_or(false);
         if has_audio {
             let _ = r.float()?;
             let _ = r.float()?;
@@ -1539,7 +2006,6 @@ fn read_animation(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<Anim
     }
     Ok(anim)
 }
-
 
 impl<'a> Reader<'a> {
     /// Deviant-4.1 deferred curve (byte-adjudicated on the Elven
@@ -1579,7 +2045,10 @@ impl<'a> Reader<'a> {
                     Ok(Curve::BezierMulti(segs))
                 }
             }
-            t => Err(format!("SPN-READ-CURVE: unknown deviant curve type {t} in {}", self.ctx)),
+            t => Err(format!(
+                "SPN-READ-CURVE: unknown deviant curve type {t} in {}",
+                self.ctx
+            )),
         }
     }
 }
@@ -1594,7 +2063,11 @@ fn dev_keys1(r: &mut Reader, frames: usize) -> Result<Vec<Key1>, String> {
             let c = r.curve_dev(p.time, time, &[(p.value, v)])?;
             keys[i - 1].curve = c;
         }
-        keys.push(Key { time, value: v, curve: Curve::Linear });
+        keys.push(Key {
+            time,
+            value: v,
+            curve: Curve::Linear,
+        });
     }
     Ok(keys)
 }
@@ -1610,7 +2083,11 @@ fn dev_keys2(r: &mut Reader, frames: usize) -> Result<Vec<Key2>, String> {
             let c = r.curve_dev(p.time, time, &[(p.value.0, x), (p.value.1, y)])?;
             keys[i - 1].curve = c;
         }
-        keys.push(Key { time, value: (x, y), curve: Curve::Linear });
+        keys.push(Key {
+            time,
+            value: (x, y),
+            curve: Curve::Linear,
+        });
     }
     Ok(keys)
 }
@@ -1629,7 +2106,11 @@ fn dev_keys2(r: &mut Reader, frames: usize) -> Result<Vec<Key2>, String> {
 /// desync. Slot attachment timelines, draw order and events keep
 /// the stock layout (EOF-exact on the corpus). Deform timelines
 /// use a further unadjudicated layout and refuse by name.
-fn read_animation_deviant41(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<Animation, String> {
+fn read_animation_deviant41(
+    r: &mut Reader,
+    ctx: &Ctx,
+    skel: &SkeletonData,
+) -> Result<Animation, String> {
     let mut anim = Animation::default();
     anim.name = r.string_req()?;
     r.set_ctx(&format!("animation {}", anim.name));
@@ -1663,13 +2144,19 @@ fn read_animation_deviant41(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> R
                         if i > 0 {
                             let p = &keys[i - 1];
                             let spans = [
-                                (p.value[0], value[0]), (p.value[1], value[1]),
-                                (p.value[2], value[2]), (p.value[3], value[3]),
+                                (p.value[0], value[0]),
+                                (p.value[1], value[1]),
+                                (p.value[2], value[2]),
+                                (p.value[3], value[3]),
                             ];
                             let c = r.curve_dev(p.time, time, &spans)?;
                             keys[i - 1].curve = c;
                         }
-                        keys.push(Key { time, value, curve: Curve::Linear });
+                        keys.push(Key {
+                            time,
+                            value,
+                            curve: Curve::Linear,
+                        });
                     }
                     tls.push(SlotTimeline::Color(keys));
                 }
@@ -1684,17 +2171,28 @@ fn read_animation_deviant41(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> R
                         if i > 0 {
                             let p = &keys[i - 1];
                             let spans = [
-                                (p.value.0[0], light[0]), (p.value.0[1], light[1]),
-                                (p.value.0[2], light[2]), (p.value.0[3], light[3]),
+                                (p.value.0[0], light[0]),
+                                (p.value.0[1], light[1]),
+                                (p.value.0[2], light[2]),
+                                (p.value.0[3], light[3]),
                             ];
                             let c = r.curve_dev(p.time, time, &spans)?;
                             keys[i - 1].curve = c;
                         }
-                        keys.push(Key { time, value: (light, dark), curve: Curve::Linear });
+                        keys.push(Key {
+                            time,
+                            value: (light, dark),
+                            curve: Curve::Linear,
+                        });
                     }
                     tls.push(SlotTimeline::TwoColor(keys));
                 }
-                t => return Err(format!("SPN-READ-SLOT-TIMELINE: unknown deviant type {t} in {}", anim.name)),
+                t => {
+                    return Err(format!(
+                        "SPN-READ-SLOT-TIMELINE: unknown deviant type {t} in {}",
+                        anim.name
+                    ))
+                }
             }
         }
         anim.slots.insert(slot, tls);
@@ -1720,7 +2218,12 @@ fn read_animation_deviant41(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> R
                 7 => tls.push(BoneTimeline::Shear(dev_keys2(r, frames)?)),
                 8 => tls.push(BoneTimeline::ShearX(dev_keys1(r, frames)?)),
                 9 => tls.push(BoneTimeline::ShearY(dev_keys1(r, frames)?)),
-                t => return Err(format!("SPN-READ-BONE-TIMELINE: unknown deviant type {t} in {}", anim.name)),
+                t => {
+                    return Err(format!(
+                        "SPN-READ-BONE-TIMELINE: unknown deviant type {t} in {}",
+                        anim.name
+                    ))
+                }
             }
         }
         anim.bones.insert(bone, tls);
@@ -1741,7 +2244,15 @@ fn read_animation_deviant41(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> R
                 let c = r.curve_dev(p.time, time, &[(p.mix, mix)])?;
                 keys[i - 1].curve = c;
             }
-            keys.push(IkKey { time, mix, softness: 0.0, bend_positive: bend > 0, compress: false, stretch: false, curve: Curve::Linear });
+            keys.push(IkKey {
+                time,
+                mix,
+                softness: 0.0,
+                bend_positive: bend > 0,
+                compress: false,
+                stretch: false,
+                curve: Curve::Linear,
+            });
         }
         anim.ik.push((idx, keys));
     }
@@ -1761,13 +2272,22 @@ fn read_animation_deviant41(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> R
             if i > 0 {
                 let p = &keys[i - 1];
                 let spans = [
-                    (p.rotate_mix, rotate_mix), (p.translate_mix, translate_mix),
-                    (p.scale_mix, scale_mix), (p.shear_mix, shear_mix),
+                    (p.rotate_mix, rotate_mix),
+                    (p.translate_mix, translate_mix),
+                    (p.scale_mix, scale_mix),
+                    (p.shear_mix, shear_mix),
                 ];
                 let c = r.curve_dev(p.time, time, &spans)?;
                 keys[i - 1].curve = c;
             }
-            keys.push(TransformKey::new(time, rotate_mix, translate_mix, scale_mix, shear_mix, Curve::Linear));
+            keys.push(TransformKey::new(
+                time,
+                rotate_mix,
+                translate_mix,
+                scale_mix,
+                shear_mix,
+                Curve::Linear,
+            ));
         }
         anim.transform.push((idx, keys));
     }
@@ -1853,7 +2373,12 @@ fn read_animation_deviant41(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> R
                                 }
                                 (start, vs)
                             };
-                            keys.push(DeformKey { time, offset, vertices, curve: Curve::Linear });
+                            keys.push(DeformKey {
+                                time,
+                                offset,
+                                vertices,
+                                curve: Curve::Linear,
+                            });
                         }
                         anim.deform.push((skin_idx, slot, name, keys));
                     }
@@ -1867,7 +2392,12 @@ fn read_animation_deviant41(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> R
                             let _delay = r.float()?;
                         }
                     }
-                    t => return Err(format!("SPN-READ-DEFORM-TIMELINE: unknown type {t} in {}", anim.name)),
+                    t => {
+                        return Err(format!(
+                            "SPN-READ-DEFORM-TIMELINE: unknown type {t} in {}",
+                            anim.name
+                        ))
+                    }
                 }
             }
         }
@@ -1894,7 +2424,11 @@ fn read_animation_deviant41(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> R
         let float = r.float()?;
         let has_string = r.boolean()?;
         let string = if has_string { r.string()? } else { None };
-        let has_audio = skel.events.get(idx).map(|e| e.audio.is_some()).unwrap_or(false);
+        let has_audio = skel
+            .events
+            .get(idx)
+            .map(|e| e.audio.is_some())
+            .unwrap_or(false);
         if has_audio {
             let _ = r.float()?;
             let _ = r.float()?;
@@ -1925,7 +2459,10 @@ impl<'a> Reader<'a> {
                 }
                 Ok(Curve::Bezier(first))
             }
-            t => Err(format!("SPN-READ-CURVE: unknown curve type {t} in {} at offset {}", self.ctx, self.pos)),
+            t => Err(format!(
+                "SPN-READ-CURVE: unknown curve type {t} in {} at offset {}",
+                self.ctx, self.pos
+            )),
         }
     }
 }
@@ -1936,8 +2473,12 @@ impl<'a> Reader<'a> {
 /// time, values, and — from the second key on — the PREVIOUS key's
 /// curve (curves are deferred by one key; the last key carries no
 /// curve of its own).
-fn keys_v42<'x, T, F>(r: &mut Reader<'x>, frames: usize, channels: usize, mut read_value: F)
-    -> Result<Vec<Key<T>>, String>
+fn keys_v42<'x, T, F>(
+    r: &mut Reader<'x>,
+    frames: usize,
+    channels: usize,
+    mut read_value: F,
+) -> Result<Vec<Key<T>>, String>
 where
     F: FnMut(&mut Reader<'x>) -> Result<T, String>,
 {
@@ -1946,7 +2487,11 @@ where
     for i in 0..frames {
         let time = r.float()?;
         let value = read_value(r)?;
-        keys.push(Key { time, value, curve: Curve::Linear });
+        keys.push(Key {
+            time,
+            value,
+            curve: Curve::Linear,
+        });
         if i >= 1 {
             let c = r.curve_v42(channels)?;
             keys[i - 1].curve = c;
@@ -1967,7 +2512,9 @@ fn read_animation_v42(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<
     let mut anim = Animation::default();
     anim.name = r.string_req()?;
     r.set_ctx(&format!("animation {}", anim.name));
-    if std::env::var_os("SPN_DEBUG").is_some() { eprintln!("SPN-DBG anim {:?} starts off={}", anim.name, r.pos); }
+    if std::env::var_os("SPN_DEBUG").is_some() {
+        eprintln!("SPN-DBG anim {:?} starts off={}", anim.name, r.pos);
+    }
     // Leading total-timeline varint (byte-adjudicated on God_Light).
     let _total_timelines = r.varint_pos()?;
     // slot timelines
@@ -1975,12 +2522,19 @@ fn read_animation_v42(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<
     for _ in 0..slot_count {
         let slot = r.varint_pos()? as usize;
         let tl_count = r.count("slot timeline")?;
-        if std::env::var_os("SPN_DEBUG").is_some() { eprintln!("SPN-DBG slot {} tls={} off={}", slot, tl_count, r.pos); }
+        if std::env::var_os("SPN_DEBUG").is_some() {
+            eprintln!("SPN-DBG slot {} tls={} off={}", slot, tl_count, r.pos);
+        }
         let mut tls = Vec::with_capacity(cap(tl_count));
         for _ in 0..tl_count {
             let ttype = r.byte()?;
             let frames = r.count("slot keyframe")?;
-            if std::env::var_os("SPN_DEBUG").is_some() { eprintln!("SPN-DBG slot-tl type={} frames={} off={}", ttype, frames, r.pos); }
+            if std::env::var_os("SPN_DEBUG").is_some() {
+                eprintln!(
+                    "SPN-DBG slot-tl type={} frames={} off={}",
+                    ttype, frames, r.pos
+                );
+            }
             match ttype {
                 0 => {
                     // attachment: no header varint, no curves
@@ -2023,7 +2577,12 @@ fn read_animation_v42(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<
                     let keys = keys_v42(r, frames, 1, |r| Ok(r.byte()? as f32 / 255.0))?;
                     tls.push(SlotTimeline::Alpha(keys));
                 }
-                t => return Err(format!("SPN-READ-SLOT-TIMELINE: unknown type {t} in {}", anim.name)),
+                t => {
+                    return Err(format!(
+                        "SPN-READ-SLOT-TIMELINE: unknown type {t} in {}",
+                        anim.name
+                    ))
+                }
             }
         }
         anim.slots.insert(slot, tls);
@@ -2034,19 +2593,30 @@ fn read_animation_v42(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<
     for _ in 0..bone_count {
         let bone = r.varint_pos()? as usize;
         let tl_count = r.count("bone timeline")?;
-        if std::env::var_os("SPN_DEBUG").is_some() { eprintln!("SPN-DBG bone {} tls={} off={}", bone, tl_count, r.pos); }
+        if std::env::var_os("SPN_DEBUG").is_some() {
+            eprintln!("SPN-DBG bone {} tls={} off={}", bone, tl_count, r.pos);
+        }
         let mut tls = Vec::with_capacity(cap(tl_count));
         for _ in 0..tl_count {
             let ttype = r.byte()?;
             let frames = r.count("bone keyframe")?;
-            if std::env::var_os("SPN_DEBUG").is_some() { eprintln!("SPN-DBG bone-tl type={} frames={} off={}", ttype, frames, r.pos); }
+            if std::env::var_os("SPN_DEBUG").is_some() {
+                eprintln!(
+                    "SPN-DBG bone-tl type={} frames={} off={}",
+                    ttype, frames, r.pos
+                );
+            }
             match ttype {
                 0 => tls.push(BoneTimeline::Rotate(keys_v42(r, frames, 1, |r| r.float())?)),
                 1 => tls.push(BoneTimeline::Translate(keys_v42(r, frames, 2, |r| {
                     Ok((r.float()?, r.float()?))
                 })?)),
-                2 => tls.push(BoneTimeline::TranslateX(keys_v42(r, frames, 1, |r| r.float())?)),
-                3 => tls.push(BoneTimeline::TranslateY(keys_v42(r, frames, 1, |r| r.float())?)),
+                2 => tls.push(BoneTimeline::TranslateX(keys_v42(r, frames, 1, |r| {
+                    r.float()
+                })?)),
+                3 => tls.push(BoneTimeline::TranslateY(keys_v42(r, frames, 1, |r| {
+                    r.float()
+                })?)),
                 4 => tls.push(BoneTimeline::Scale(keys_v42(r, frames, 2, |r| {
                     Ok((r.float()?, r.float()?))
                 })?)),
@@ -2057,7 +2627,12 @@ fn read_animation_v42(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<
                 })?)),
                 8 => tls.push(BoneTimeline::ShearX(keys_v42(r, frames, 1, |r| r.float())?)),
                 9 => tls.push(BoneTimeline::ShearY(keys_v42(r, frames, 1, |r| r.float())?)),
-                t => return Err(format!("SPN-READ-BONE-TIMELINE: unknown type {t} in {}", anim.name)),
+                t => {
+                    return Err(format!(
+                        "SPN-READ-BONE-TIMELINE: unknown type {t} in {}",
+                        anim.name
+                    ))
+                }
             }
         }
         anim.bones.insert(bone, tls);
@@ -2100,7 +2675,9 @@ fn read_animation_v42(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<
                 };
             }
             keys.push(IkKey {
-                time, mix, softness,
+                time,
+                mix,
+                softness,
                 bend_positive: xb & 0x08 != 0,
                 compress: xb & 0x10 != 0,
                 stretch: xb & 0x20 != 0,
@@ -2115,7 +2692,14 @@ fn read_animation_v42(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<
         let idx = r.varint_pos()? as usize;
         let frames = r.count("transform keyframe")?;
         let raw = keys_v42(r, frames, 6, |r| -> Result<[f32; 6], String> {
-            Ok([r.float()?, r.float()?, r.float()?, r.float()?, r.float()?, r.float()?])
+            Ok([
+                r.float()?,
+                r.float()?,
+                r.float()?,
+                r.float()?,
+                r.float()?,
+                r.float()?,
+            ])
         })?;
         // Stored order [rotate, x, y, scaleX, scaleY, shearY]; the
         // model's four-mix compression keeps rotate/x/scaleX/shearY
@@ -2125,7 +2709,9 @@ fn read_animation_v42(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<
             .map(|k| TransformKey {
                 translate_mix_y: k.value[2],
                 scale_mix_y: k.value[4],
-                ..TransformKey::new(k.time, k.value[0], k.value[1], k.value[3], k.value[5], k.curve)
+                ..TransformKey::new(
+                    k.time, k.value[0], k.value[1], k.value[3], k.value[5], k.curve,
+                )
             })
             .collect();
         anim.transform.push((idx, keys));
@@ -2175,13 +2761,21 @@ fn read_animation_v42(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<
                 5 => "wind",
                 6 => "gravity",
                 7 => "mix",
-                t => return Err(format!("SPN-READ-PHYSICS-TIMELINE: unknown type {t} in {}", anim.name)),
+                t => {
+                    return Err(format!(
+                        "SPN-READ-PHYSICS-TIMELINE: unknown type {t} in {}",
+                        anim.name
+                    ))
+                }
             };
             let frames = r.count("physics keyframe")?;
             let keys = keys_v42(r, frames, 1, |r| r.float())?;
             // Matrix build #7 (KSP-D09): full key series carried —
             // previously only each sub-timeline's first key was kept.
-            props.push(PhysicsTimeline { property: label.to_string(), keys });
+            props.push(PhysicsTimeline {
+                property: label.to_string(),
+                keys,
+            });
         }
         anim.physics.push((idx, props));
     }
@@ -2225,7 +2819,12 @@ fn read_animation_v42(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<
                                 }
                                 (start, vs)
                             };
-                            keys.push(DeformKey { time, offset, vertices, curve: Curve::Linear });
+                            keys.push(DeformKey {
+                                time,
+                                offset,
+                                vertices,
+                                curve: Curve::Linear,
+                            });
                         }
                         anim.deform.push((skin_idx, slot, name, keys));
                     }
@@ -2246,11 +2845,21 @@ fn read_animation_v42(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<
                                 2 => "loop".to_string(),
                                 m => format!("mode{m}"),
                             };
-                            keys.push(SequenceKey { time, mode, index: packed >> 4, delay });
+                            keys.push(SequenceKey {
+                                time,
+                                mode,
+                                index: packed >> 4,
+                                delay,
+                            });
                         }
                         anim.sequences.push((skin_idx, slot, name.clone(), keys));
                     }
-                    t => return Err(format!("SPN-READ-DEFORM-TIMELINE: unknown type {t} in {}", anim.name)),
+                    t => {
+                        return Err(format!(
+                            "SPN-READ-DEFORM-TIMELINE: unknown type {t} in {}",
+                            anim.name
+                        ))
+                    }
                 }
             }
         }
@@ -2280,7 +2889,11 @@ fn read_animation_v42(r: &mut Reader, ctx: &Ctx, skel: &SkeletonData) -> Result<
         let has_string = r.boolean()?;
         let string = if has_string { r.string()? } else { None };
         // volume/balance are stored when the event definition has audio
-        let has_audio = skel.events.get(idx).map(|e| e.audio.is_some()).unwrap_or(false);
+        let has_audio = skel
+            .events
+            .get(idx)
+            .map(|e| e.audio.is_some())
+            .unwrap_or(false);
         if has_audio {
             let _ = r.float()?;
             let _ = r.float()?;

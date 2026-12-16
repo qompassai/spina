@@ -58,7 +58,13 @@ pub fn census_one(path: &str) -> Value {
 
 fn slug(name: &str) -> String {
     name.chars()
-        .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect()
 }
 
@@ -132,8 +138,17 @@ pub fn verify_skeleton(skel: &SkeletonData) -> Value {
             }
             let b = &skel.bones[*bi];
             for tl in tls {
-                let mut check = |t: f32, got: f32, want: f32, angular: bool, checks: &mut usize, max_err: &mut f32| {
-                    let e = if angular { wrap_deg(got - want).abs() } else { (got - want).abs() };
+                let mut check = |t: f32,
+                                 got: f32,
+                                 want: f32,
+                                 angular: bool,
+                                 checks: &mut usize,
+                                 max_err: &mut f32| {
+                    let e = if angular {
+                        wrap_deg(got - want).abs()
+                    } else {
+                        (got - want).abs()
+                    };
                     *checks += 1;
                     if e > *max_err {
                         *max_err = e;
@@ -143,51 +158,121 @@ pub fn verify_skeleton(skel: &SkeletonData) -> Value {
                     BoneTimeline::Rotate(k) => {
                         for key in k {
                             let (local, _) = ev.fk_local(anim, key.time);
-                            check(key.time, local[*bi].rotation - b.rotation, key.value, true, &mut fk_checks, &mut fk_max_err);
+                            check(
+                                key.time,
+                                local[*bi].rotation - b.rotation,
+                                key.value,
+                                true,
+                                &mut fk_checks,
+                                &mut fk_max_err,
+                            );
                         }
                     }
                     BoneTimeline::Translate(k) => {
                         for key in k {
                             let (local, _) = ev.fk_local(anim, key.time);
-                            check(key.time, local[*bi].x - b.x, key.value.0, false, &mut fk_checks, &mut fk_max_err);
-                            check(key.time, local[*bi].y - b.y, key.value.1, false, &mut fk_checks, &mut fk_max_err);
+                            check(
+                                key.time,
+                                local[*bi].x - b.x,
+                                key.value.0,
+                                false,
+                                &mut fk_checks,
+                                &mut fk_max_err,
+                            );
+                            check(
+                                key.time,
+                                local[*bi].y - b.y,
+                                key.value.1,
+                                false,
+                                &mut fk_checks,
+                                &mut fk_max_err,
+                            );
                         }
                     }
                     BoneTimeline::Scale(k) => {
                         for key in k {
                             let (local, _) = ev.fk_local(anim, key.time);
                             if b.scale_x != 0.0 {
-                                check(key.time, local[*bi].scale_x / b.scale_x, key.value.0, false, &mut fk_checks, &mut fk_max_err);
+                                check(
+                                    key.time,
+                                    local[*bi].scale_x / b.scale_x,
+                                    key.value.0,
+                                    false,
+                                    &mut fk_checks,
+                                    &mut fk_max_err,
+                                );
                             }
                             if b.scale_y != 0.0 {
-                                check(key.time, local[*bi].scale_y / b.scale_y, key.value.1, false, &mut fk_checks, &mut fk_max_err);
+                                check(
+                                    key.time,
+                                    local[*bi].scale_y / b.scale_y,
+                                    key.value.1,
+                                    false,
+                                    &mut fk_checks,
+                                    &mut fk_max_err,
+                                );
                             }
                         }
                     }
                     BoneTimeline::Shear(k) => {
                         for key in k {
                             let (local, _) = ev.fk_local(anim, key.time);
-                            check(key.time, local[*bi].shear_x - b.shear_x, key.value.0, true, &mut fk_checks, &mut fk_max_err);
-                            check(key.time, local[*bi].shear_y - b.shear_y, key.value.1, true, &mut fk_checks, &mut fk_max_err);
+                            check(
+                                key.time,
+                                local[*bi].shear_x - b.shear_x,
+                                key.value.0,
+                                true,
+                                &mut fk_checks,
+                                &mut fk_max_err,
+                            );
+                            check(
+                                key.time,
+                                local[*bi].shear_y - b.shear_y,
+                                key.value.1,
+                                true,
+                                &mut fk_checks,
+                                &mut fk_max_err,
+                            );
                         }
                     }
                     BoneTimeline::TranslateX(k) => {
                         for key in k {
                             let (local, _) = ev.fk_local(anim, key.time);
-                            check(key.time, local[*bi].x - b.x, key.value, false, &mut fk_checks, &mut fk_max_err);
+                            check(
+                                key.time,
+                                local[*bi].x - b.x,
+                                key.value,
+                                false,
+                                &mut fk_checks,
+                                &mut fk_max_err,
+                            );
                         }
                     }
                     BoneTimeline::TranslateY(k) => {
                         for key in k {
                             let (local, _) = ev.fk_local(anim, key.time);
-                            check(key.time, local[*bi].y - b.y, key.value, false, &mut fk_checks, &mut fk_max_err);
+                            check(
+                                key.time,
+                                local[*bi].y - b.y,
+                                key.value,
+                                false,
+                                &mut fk_checks,
+                                &mut fk_max_err,
+                            );
                         }
                     }
                     BoneTimeline::ScaleX(k) => {
                         for key in k {
                             let (local, _) = ev.fk_local(anim, key.time);
                             if b.scale_x != 0.0 {
-                                check(key.time, local[*bi].scale_x / b.scale_x, key.value, false, &mut fk_checks, &mut fk_max_err);
+                                check(
+                                    key.time,
+                                    local[*bi].scale_x / b.scale_x,
+                                    key.value,
+                                    false,
+                                    &mut fk_checks,
+                                    &mut fk_max_err,
+                                );
                             }
                         }
                     }
@@ -195,20 +280,41 @@ pub fn verify_skeleton(skel: &SkeletonData) -> Value {
                         for key in k {
                             let (local, _) = ev.fk_local(anim, key.time);
                             if b.scale_y != 0.0 {
-                                check(key.time, local[*bi].scale_y / b.scale_y, key.value, false, &mut fk_checks, &mut fk_max_err);
+                                check(
+                                    key.time,
+                                    local[*bi].scale_y / b.scale_y,
+                                    key.value,
+                                    false,
+                                    &mut fk_checks,
+                                    &mut fk_max_err,
+                                );
                             }
                         }
                     }
                     BoneTimeline::ShearX(k) => {
                         for key in k {
                             let (local, _) = ev.fk_local(anim, key.time);
-                            check(key.time, local[*bi].shear_x - b.shear_x, key.value, true, &mut fk_checks, &mut fk_max_err);
+                            check(
+                                key.time,
+                                local[*bi].shear_x - b.shear_x,
+                                key.value,
+                                true,
+                                &mut fk_checks,
+                                &mut fk_max_err,
+                            );
                         }
                     }
                     BoneTimeline::ShearY(k) => {
                         for key in k {
                             let (local, _) = ev.fk_local(anim, key.time);
-                            check(key.time, local[*bi].shear_y - b.shear_y, key.value, true, &mut fk_checks, &mut fk_max_err);
+                            check(
+                                key.time,
+                                local[*bi].shear_y - b.shear_y,
+                                key.value,
+                                true,
+                                &mut fk_checks,
+                                &mut fk_max_err,
+                            );
                         }
                     }
                     BoneTimeline::Inherit(_) => {}
@@ -269,7 +375,13 @@ pub fn verify_skeleton(skel: &SkeletonData) -> Value {
                 };
                 let (x, y, rot, sx, sy, _) = emit::decompose(&lm);
                 let lp = LocalPose {
-                    x, y, rotation: rot, scale_x: sx, scale_y: sy, shear_x: 0.0, shear_y: 0.0,
+                    x,
+                    y,
+                    rotation: rot,
+                    scale_x: sx,
+                    scale_y: sy,
+                    shear_x: 0.0,
+                    shear_y: 0.0,
                 };
                 baked_world[i] = Some(match parent_repro {
                     Some(pw) => pw.mul(&lp.local_matrix()),
@@ -515,11 +627,11 @@ fn fixture_skel_41_deviant_skin() -> Vec<u8> {
     b.varint(0); // ik
     b.varint(0); // transform
     b.varint(0); // path
-    // default skin
+                 // default skin
     b.varint(1); // slot entries
     b.varint(0); // slot 0
     b.varint(2); // attachments
-    // att 1: region, deviant seqref -> "seqName"
+                 // att 1: region, deviant seqref -> "seqName"
     b.varint(2); // placeholder = regionA
     b.varint(0); // name = placeholder
     b.byte(0); // region
@@ -533,7 +645,7 @@ fn fixture_skel_41_deviant_skin() -> Vec<u8> {
     b.f32(40.0); // height
     b.int(-1); // color
     b.varint(3); // deviant seqref = seqName
-    // att 2: linked mesh, deviant seqref = null
+                 // att 2: linked mesh, deviant seqref = null
     b.varint(1); // placeholder = meshA
     b.varint(0); // name = placeholder
     b.byte(3); // linkedmesh
@@ -545,7 +657,7 @@ fn fixture_skel_41_deviant_skin() -> Vec<u8> {
     b.varint(0); // deviant seqref = null
     b.f32(50.0); // width
     b.f32(60.0); // height
-    // named skins
+                 // named skins
     b.varint(1); // skin count
     b.varint(1); // name = meshA
     b.varint(0); // skin bones
@@ -555,7 +667,7 @@ fn fixture_skel_41_deviant_skin() -> Vec<u8> {
     b.varint(1); // slot entries
     b.varint(0); // slot 0
     b.varint(1); // attachments
-    // att: region, deviant seqref = null
+                 // att: region, deviant seqref = null
     b.varint(2); // placeholder = regionA
     b.varint(0); // name = placeholder
     b.byte(0); // region
@@ -630,7 +742,7 @@ fn fixture_skel_41_deviant_deform() -> Vec<u8> {
     b.varint(0); // ik
     b.varint(0); // transform
     b.varint(0); // path
-    // default skin: one unweighted mesh named "Ear"
+                 // default skin: one unweighted mesh named "Ear"
     b.varint(1); // slot entries
     b.varint(0); // slot 0
     b.varint(1); // attachments
@@ -664,7 +776,7 @@ fn fixture_skel_41_deviant_deform() -> Vec<u8> {
     b.varint(0); // ik timelines
     b.varint(0); // transform timelines
     b.varint(0); // path timelines
-    // deform timelines (4.2 layout)
+                 // deform timelines (4.2 layout)
     b.varint(1); // deform skins
     b.varint(0); // skin index
     b.varint(1); // slots
@@ -674,10 +786,10 @@ fn fixture_skel_41_deviant_deform() -> Vec<u8> {
     b.byte(0); // type = deform
     b.varint(3); // frames
     b.varint(3); // header (the specimen's value)
-    // key 0: empty @2.0333s
+                 // key 0: empty @2.0333s
     b.f32(f32::from_bits(0x40022223));
     b.varint(0); // count 0 = empty key
-    // key 1: full window @2.3667s, deferred bezier for key 0
+                 // key 1: full window @2.3667s, deferred bezier for key 0
     b.f32(f32::from_bits(0x40177778));
     b.byte(2); // curve type = bezier
     b.f32(f32::from_bits(0x4005b66d));
@@ -717,7 +829,7 @@ fn fixture_skel_42() -> Vec<u8> {
     b.null_string(); // audio
     b.varint(0); // shared strings
     b.varint(2); // bones
-    // bone 0: root
+                 // bone 0: root
     b.string("root");
     b.f32(0.0); // rotation
     b.f32(0.0);
@@ -732,7 +844,7 @@ fn fixture_skel_42() -> Vec<u8> {
     b.int(0); // color (nonessential)
     b.null_string(); // icon (4.2 bone trailer, byte-proven on corpus)
     b.byte(1); // trailer bool
-    // bone 1: tip
+               // bone 1: tip
     b.string("tip");
     b.varint(1); // parent = index 0 (encoded +1)
     b.f32(0.0);
@@ -749,7 +861,7 @@ fn fixture_skel_42() -> Vec<u8> {
     b.null_string(); // icon (4.2 bone trailer)
     b.byte(1); // trailer bool
     b.varint(1); // slots
-    // slot 0: on tip, no attachment, normal blend, 4.2 trailer bool
+                 // slot 0: on tip, no attachment, normal blend, 4.2 trailer bool
     b.string("slot0");
     b.varint(1); // bone index 1 (tip)
     b.int(-1); // color ffffffff (stored as i32 bits)
@@ -782,8 +894,8 @@ fn fixture_skel_42() -> Vec<u8> {
     b.varint(0); // placeholder: null refstring
     b.byte(0x48); // region (type 0) + sequence (0x40) + name refstring (0x08)
     b.varint(0); // name refstring: null (name falls back to placeholder)
-    // sequence block (count, start, digits, setup) — the Arena_manager
-    // oracle sample values for light_charge, by construction here
+                 // sequence block (count, start, digits, setup) — the Arena_manager
+                 // oracle sample values for light_charge, by construction here
     b.varint(39);
     b.varint(0);
     b.varint(5);
@@ -852,14 +964,10 @@ fn fixture_skel_42() -> Vec<u8> {
 /// `jinai_nai`, frame at t=1/6 (offset 42 in a 78-float influence
 /// space). Extracted byte-exact from the payload 2026-12-08.
 const SKEL38_DEFORM_BITS: [u32; 32] = [
-    0x41084880, 0x41c42740, 0x418f1040, 0x41975d80,
-    0x00000000, 0x00000000, 0x00000000, 0x00000000,
-    0x40934200, 0xc0c15800, 0x40824700, 0xc1dd4900,
-    0x00000000, 0x00000000, 0x00000000, 0x00000000,
-    0x00000000, 0x00000000, 0x00000000, 0x00000000,
-    0x00000000, 0x00000000, 0x424a62c0, 0x40067400,
-    0x42a8a980, 0xc0133800, 0x42855b30, 0xc1821180,
-    0x426a2820, 0x40281e00, 0x429a0ca0, 0xc109f880,
+    0x41084880, 0x41c42740, 0x418f1040, 0x41975d80, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+    0x40934200, 0xc0c15800, 0x40824700, 0xc1dd4900, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x424a62c0, 0x40067400,
+    0x42a8a980, 0xc0133800, 0x42855b30, 0xc1821180, 0x426a2820, 0x40281e00, 0x429a0ca0, 0xc109f880,
 ];
 
 /// Hand-constructed minimal Spine 3.8.75 binary carrying one deform
@@ -902,7 +1010,7 @@ fn fixture_skel_38_deform() -> Vec<u8> {
     b.varint(0); // ik
     b.varint(0); // transform
     b.varint(0); // path
-    // default skin attachments
+                 // default skin attachments
     b.varint(1); // slots with attachments
     b.varint(0); // slot 0
     b.varint(1); // attachments
@@ -947,7 +1055,7 @@ fn fixture_skel_38_deform() -> Vec<u8> {
     b.varint(1); // deform timelines
     b.varint(1); // attachment -> "jinai_nai"
     b.varint(3); // frames
-    // frame 0: t=0, empty key, bezier (the specimen's own curve values)
+                 // frame 0: t=0, empty key, bezier (the specimen's own curve values)
     b.f32(0.0);
     b.varint(0); // count 0: no offset varint, no floats
     b.byte(2);
@@ -998,7 +1106,7 @@ fn fixture_skel_42_draworder() -> Vec<u8> {
     b.null_string(); // audio
     b.varint(0); // shared strings
     b.varint(2); // bones
-    // bone 0: root (same encoding as fixture_skel_42)
+                 // bone 0: root (same encoding as fixture_skel_42)
     b.string("root");
     b.f32(0.0);
     b.f32(0.0);
@@ -1118,7 +1226,10 @@ pub fn run_selftest() -> Vec<SelftestReport> {
             report(
                 "json-control-values",
                 ok,
-                format!("tip.rotation@0.5={} root=({},{}) want 45/(5,10)", local[tip].rotation, local[root].x, local[root].y),
+                format!(
+                    "tip.rotation@0.5={} root=({},{}) want 45/(5,10)",
+                    local[tip].rotation, local[root].x, local[root].y
+                ),
             );
             // transcode + channel check + twin-run
             let out1 = emit::transcode(&skel, "control.json", "00");
@@ -1126,12 +1237,18 @@ pub fn run_selftest() -> Vec<SelftestReport> {
             let twin = serde_json::to_string(&out1.clips[0].clip).unwrap()
                 == serde_json::to_string(&out2.clips[0].clip).unwrap()
                 && out1.rig_hash == out2.rig_hash;
-            report("twin-run-identical", twin, format!("rigHash={}", out1.rig_hash));
+            report(
+                "twin-run-identical",
+                twin,
+                format!("rigHash={}", out1.rig_hash),
+            );
             let clip = &out1.clips[0].clip;
             let chans = clip["channels"].as_array().unwrap();
             let mut found = false;
             for ch in chans {
-                if ch["target"]["name"] == json!("tip") && ch["target"]["property"] == json!("rotation") {
+                if ch["target"]["name"] == json!("tip")
+                    && ch["target"]["property"] == json!("rotation")
+                {
                     let keys = ch["keys"].as_array().unwrap();
                     let k15 = keys.iter().find(|k| k["frame"] == json!(15)).unwrap();
                     let z = k15["value"][2].as_f64().unwrap();
@@ -1139,7 +1256,11 @@ pub fn run_selftest() -> Vec<SelftestReport> {
                     found = (z - 0.38268343).abs() < 1e-5 && (w - 0.92387953).abs() < 1e-5;
                 }
             }
-            report("json-control-clip-channel", found, "frame15 tip quat must be sin/cos(22.5deg)".into());
+            report(
+                "json-control-clip-channel",
+                found,
+                "frame15 tip quat must be sin/cos(22.5deg)".into(),
+            );
         }
         Err(e) => report("json-control-values", false, e),
     }
@@ -1160,7 +1281,13 @@ pub fn run_selftest() -> Vec<SelftestReport> {
             report(
                 "skel42-control-values",
                 ok,
-                format!("version={} bones={} slots={} tip.rotation@0.5={} want 4.2.38/2/1/45", skel.version, skel.bones.len(), skel.slots.len(), local[tip].rotation),
+                format!(
+                    "version={} bones={} slots={} tip.rotation@0.5={} want 4.2.38/2/1/45",
+                    skel.version,
+                    skel.bones.len(),
+                    skel.slots.len(),
+                    local[tip].rotation
+                ),
             );
         }
         Err(e) => report("skel42-control-values", false, e),
@@ -1177,14 +1304,24 @@ pub fn run_selftest() -> Vec<SelftestReport> {
     // when all four constructs round-trip.
     match read_skel::read_skel(&fixture) {
         Ok(skel) => {
-            let feq = |a: Option<f32>, want: f32| a.map(|x| (x - want).abs() < 1e-6).unwrap_or(false);
+            let feq =
+                |a: Option<f32>, want: f32| a.map(|x| (x - want).abs() < 1e-6).unwrap_or(false);
             let pd = &skel.physics[0];
             let setup_ok = skel.physics.len() == 1
-                && feq(pd.x, 11.0) && feq(pd.rotate, 22.0)
-                && pd.y.is_none() && pd.scale_x.is_none() && pd.shear_x.is_none() && pd.scale_y.is_none()
-                && feq(pd.inertia, 0.5) && feq(pd.strength, 100.0) && feq(pd.damping, 0.85)
-                && feq(pd.mass_inverse, 0.25) && feq(pd.wind, 3.0) && feq(pd.gravity, -9.0)
-                && feq(pd.mix, 0.75) && pd.skin_required;
+                && feq(pd.x, 11.0)
+                && feq(pd.rotate, 22.0)
+                && pd.y.is_none()
+                && pd.scale_x.is_none()
+                && pd.shear_x.is_none()
+                && pd.scale_y.is_none()
+                && feq(pd.inertia, 0.5)
+                && feq(pd.strength, 100.0)
+                && feq(pd.damping, 0.85)
+                && feq(pd.mass_inverse, 0.25)
+                && feq(pd.wind, 3.0)
+                && feq(pd.gravity, -9.0)
+                && feq(pd.mix, 0.75)
+                && pd.skin_required;
             let seq_att_ok = matches!(
                 &skel.skins[0].attachments[0].3,
                 Attachment::Region { sequence: Some(sq), .. }
@@ -1199,9 +1336,11 @@ pub fn run_selftest() -> Vec<SelftestReport> {
                 && (anim.physics[0].1[0].keys[1].time - 0.5).abs() < 1e-6;
             let seq_tl_ok = anim.sequences.len() == 1
                 && anim.sequences[0].3.len() == 2
-                && anim.sequences[0].3[0].index == 3 && anim.sequences[0].3[0].mode == "loop"
+                && anim.sequences[0].3[0].index == 3
+                && anim.sequences[0].3[0].mode == "loop"
                 && (anim.sequences[0].3[0].delay - 0.5).abs() < 1e-6
-                && anim.sequences[0].3[1].index == 7 && anim.sequences[0].3[1].mode == "once";
+                && anim.sequences[0].3[1].index == 7
+                && anim.sequences[0].3[1].mode == "once";
             // emit round-trip: rig carries the setup values, the clip
             // sidecar carries both timeline series.
             let out = emit::transcode(&skel, "fixture.skel", "00");
@@ -1220,7 +1359,6 @@ pub fn run_selftest() -> Vec<SelftestReport> {
         Err(e) => report("skel42-physics-sequence-values", false, e),
     }
 
-
     // Control 2b: 3.8.75 binary deform (count, offset) grammar — the
     // matrix-5 cure. The fixture's middle frame carries a real
     // specimen's values (Bar_spine_Miya `jinai_nai`, above); the
@@ -1231,13 +1369,18 @@ pub fn run_selftest() -> Vec<SelftestReport> {
         Ok(skel) => {
             let anim = &skel.animations[0];
             let keys = &anim.deform[0].3;
-            let vals: Vec<f32> = SKEL38_DEFORM_BITS.iter().map(|x| f32::from_bits(*x)).collect();
+            let vals: Vec<f32> = SKEL38_DEFORM_BITS
+                .iter()
+                .map(|x| f32::from_bits(*x))
+                .collect();
             let k1 = keys.get(1);
             let key_ok = skel.version == "3.8.75"
                 && anim.deform.len() == 1
                 && keys.len() == 3
                 && keys[0].vertices.is_empty()
-                && k1.map(|k| k.offset == 42 && k.vertices == vals).unwrap_or(false)
+                && k1
+                    .map(|k| k.offset == 42 && k.vertices == vals)
+                    .unwrap_or(false)
                 && keys[2].vertices.is_empty();
             let sampled = pose::sample_deform(keys, f32::from_bits(0x3e2aaaab), 78);
             let mut want = vec![0.0f32; 78];
@@ -1254,7 +1397,8 @@ pub fn run_selftest() -> Vec<SelftestReport> {
                     "offset={} span={} deformChecks={} deformMaxErr={} want 42/32/32/0",
                     k1.map(|k| k.offset).unwrap_or(usize::MAX),
                     k1.map(|k| k.vertices.len()).unwrap_or(usize::MAX),
-                    arep["deformChecks"], arep["deformMaxErr"]
+                    arep["deformChecks"],
+                    arep["deformMaxErr"]
                 ),
             );
         }
@@ -1276,13 +1420,15 @@ pub fn run_selftest() -> Vec<SelftestReport> {
             let r05 = local[tip].rotation;
             let (local2, _) = ev.fk_local(anim, 1.5);
             let r15 = local2[tip].rotation;
-            let ok = skel.version == "4.1.21"
-                && (r05 - 45.0).abs() < 1e-3
-                && (r15 - 45.0).abs() < 1e-3;
+            let ok =
+                skel.version == "4.1.21" && (r05 - 45.0).abs() < 1e-3 && (r15 - 45.0).abs() < 1e-3;
             report(
                 "skel41-deviant-control-values",
                 ok,
-                format!("version={} tip.rotation@0.5={} @1.5={} want 4.1.21/45/45", skel.version, r05, r15),
+                format!(
+                    "version={} tip.rotation@0.5={} @1.5={} want 4.1.21/45/45",
+                    skel.version, r05, r15
+                ),
             );
         }
         Err(e) => report("skel41-deviant-control-values", false, e),
@@ -1295,8 +1441,14 @@ pub fn run_selftest() -> Vec<SelftestReport> {
     match read_skel::read_skel(&fixture_skel_41_deviant_skin()) {
         Ok(skel) => {
             let dflt = &skel.skins[0];
-            let region = dflt.attachments.iter().find(|(_, _, _, a)| matches!(a, model::Attachment::Region { .. }));
-            let linked = dflt.attachments.iter().find(|(_, _, _, a)| matches!(a, model::Attachment::LinkedMesh { .. }));
+            let region = dflt
+                .attachments
+                .iter()
+                .find(|(_, _, _, a)| matches!(a, model::Attachment::Region { .. }));
+            let linked = dflt
+                .attachments
+                .iter()
+                .find(|(_, _, _, a)| matches!(a, model::Attachment::LinkedMesh { .. }));
             let region_ok = matches!(region.map(|(_, _, _, a)| a),
                 Some(model::Attachment::Region { seq_name: Some(s), width, .. }) if s == "seqName" && *width == 30.0);
             let linked_ok = matches!(linked.map(|(_, _, _, a)| a),
@@ -1307,7 +1459,9 @@ pub fn run_selftest() -> Vec<SelftestReport> {
                     Some(model::Attachment::Region { seq_name: None, x, .. }) if *x == 5.0);
             let emit_ok = {
                 let out = emit::transcode(&skel, "control.json", "00");
-                serde_json::to_string(&out.rig).unwrap_or_default().contains("\"sequenceName\":\"seqName\"")
+                serde_json::to_string(&out.rig)
+                    .unwrap_or_default()
+                    .contains("\"sequenceName\":\"seqName\"")
             };
             report(
                 "skel41-deviant-skin-control",
@@ -1360,8 +1514,16 @@ pub fn run_selftest() -> Vec<SelftestReport> {
         0, 0,
     ];
     match read_skel::read_skel(&hero43) {
-        Err(e) => report("skel43-binary-refusal", e.starts_with("SPN-READ-VERSION-43BINARY"), e),
-        Ok(_) => report("skel43-binary-refusal", false, "parsed a 4.3 binary header".into()),
+        Err(e) => report(
+            "skel43-binary-refusal",
+            e.starts_with("SPN-READ-VERSION-43BINARY"),
+            e,
+        ),
+        Ok(_) => report(
+            "skel43-binary-refusal",
+            false,
+            "parsed a 4.3 binary header".into(),
+        ),
     }
 
     // Control 3: truncated file refuses by name.
@@ -1413,7 +1575,15 @@ pub fn run_selftest() -> Vec<SelftestReport> {
                         Some(p) => frame.world[p].inverse().mul(&frame.world[i]),
                     };
                     let (x, y, rot, sx, sy, _) = emit::decompose(&lm);
-                    locals.push(LocalPose { x, y, rotation: rot, scale_x: sx, scale_y: sy, shear_x: 0.0, shear_y: 0.0 });
+                    locals.push(LocalPose {
+                        x,
+                        y,
+                        rotation: rot,
+                        scale_x: sx,
+                        scale_y: sy,
+                        shear_x: 0.0,
+                        shear_y: 0.0,
+                    });
                 }
                 let recomposed = Evaluator::compose_plain(&skel, &locals);
                 for i in 0..skel.bones.len() {
@@ -1426,7 +1596,9 @@ pub fn run_selftest() -> Vec<SelftestReport> {
                 }
             }
             let vrep = verify_skeleton(&skel);
-            let new_max = vrep["animations"][0]["bakeMaxPosErr"].as_f64().unwrap_or(999.0) as f32;
+            let new_max = vrep["animations"][0]["bakeMaxPosErr"]
+                .as_f64()
+                .unwrap_or(999.0) as f32;
             report(
                 "bake-descendant-propagation",
                 old_max > 1.0 && new_max < 1e-3,
@@ -1469,8 +1641,8 @@ pub fn run_selftest() -> Vec<SelftestReport> {
             }
             let old_leaves_max = placed.contains(&usize::MAX);
             let out = emit::transcode(&skel, "do42.skel", "00");
-            let order_ok = out.clips[0].sidecar["drawOrder"][0]["order"]
-                == json!(["s2", "s1", "s0", "s3"]);
+            let order_ok =
+                out.clips[0].sidecar["drawOrder"][0]["order"] == json!(["s2", "s1", "s0", "s3"]);
             report(
                 "draworder-plain-offset-decode",
                 decoded_ok && old_leaves_max && order_ok,
@@ -1558,7 +1730,11 @@ pub fn run_selftest() -> Vec<SelftestReport> {
             let agree_ok = arep["deformChecks"].as_u64() == Some(12)
                 && arep["deformMaxErr"].as_f64() == Some(0.0);
             let tc_ok = skel.transform.len() == 2
-                && skel.transform.iter().map(|c| c.bone).collect::<BTreeSet<_>>()
+                && skel
+                    .transform
+                    .iter()
+                    .map(|c| c.bone)
+                    .collect::<BTreeSet<_>>()
                     == [0usize, 1usize].into_iter().collect::<BTreeSet<_>>();
             let clip_ok = skel.skins[0].attachments.iter().any(|(_, _, _, a)| {
                 matches!(a, Attachment::Clipping { end_slot, .. } if *end_slot == skel.slot_index("quad").unwrap())
@@ -1589,7 +1765,10 @@ pub fn run_selftest() -> Vec<SelftestReport> {
             report(
                 "legacy37-parse-control",
                 skel.version == "3.7.42-beta" && (local[0].rotation - 45.0).abs() < 1e-4,
-                format!("version={} root.rotation@0.5={} want 3.7.42-beta/45", skel.version, local[0].rotation),
+                format!(
+                    "version={} root.rotation@0.5={} want 3.7.42-beta/45",
+                    skel.version, local[0].rotation
+                ),
             );
         }
         Err(e) => report("legacy37-parse-control", false, e),
@@ -1597,7 +1776,11 @@ pub fn run_selftest() -> Vec<SelftestReport> {
     // Negative control A: a still-unaccepted version refuses by name.
     const V35_JSON: &str = r#"{ "skeleton": { "spine": "3.5.37" }, "bones": [] }"#;
     match read_json::read_json(V35_JSON) {
-        Err(e) => report("legacy-version-refusal", e.starts_with("SPN-READ-VERSION"), e),
+        Err(e) => report(
+            "legacy-version-refusal",
+            e.starts_with("SPN-READ-VERSION"),
+            e,
+        ),
         Ok(_) => report("legacy-version-refusal", false, "parsed a 3.5 file".into()),
     }
     // Negative control B: a legacy file with an unadjudicated delta
@@ -1621,7 +1804,11 @@ pub fn run_selftest() -> Vec<SelftestReport> {
     report(
         "legacy-delta-refusal",
         delta_ok,
-        format!("root-key delta: {:?}; attachment-type delta: {:?}", d1.err(), d2.err()),
+        format!(
+            "root-key delta: {:?}; attachment-type delta: {:?}",
+            d1.err(),
+            d2.err()
+        ),
     );
 
     // Controls 11-20: Spine 4.3 JSON acceptance (F-DEFORM-1, design
@@ -1648,7 +1835,10 @@ pub fn run_selftest() -> Vec<SelftestReport> {
             let side = emit::transcode(&skel, "p1.json", "00");
             let side_ok = side.clips[0].sidecar["deform"][0]["frames"]
                 .as_array()
-                .map(|fs| fs.iter().any(|fr| fr["offsets"] == json!([0.0, 0.0, 3.0, 4.0, 0.0, 0.0, 0.0, 0.0])))
+                .map(|fs| {
+                    fs.iter()
+                        .any(|fr| fr["offsets"] == json!([0.0, 0.0, 3.0, 4.0, 0.0, 0.0, 0.0, 0.0]))
+                })
                 .unwrap_or(false);
             report(
                 "v43-p1-deform-attachments",
@@ -1680,7 +1870,10 @@ pub fn run_selftest() -> Vec<SelftestReport> {
             report(
                 "v43-p1b-deform-no-double-count",
                 anim.deform.len() == 1 && anim.deform[0].3[0].vertices == vec![1.0, 2.0],
-                format!("timelines={} want 1 (attachments form only)", anim.deform.len()),
+                format!(
+                    "timelines={} want 1 (attachments form only)",
+                    anim.deform.len()
+                ),
             );
         }
         Err(e) => report("v43-p1b-deform-no-double-count", false, e),
@@ -1703,13 +1896,22 @@ pub fn run_selftest() -> Vec<SelftestReport> {
     match read_json::read_json(V43_CONSTRAINTS_JSON) {
         Ok(skel) => {
             let rig = serde_json::to_string(&emit::rig_json(&skel, "p2.json", "00")).unwrap();
-            let ok = skel.slider.len() == 1 && skel.slider[0].order == 0
-                && skel.physics.len() == 1 && skel.physics[0].order == 1
-                && skel.physics[0].damping == Some(0.25) && skel.physics[0].mass == Some(3.0)
-                && skel.path.len() == 1 && skel.path[0].order == 2 && skel.path[0].target_slot == 0
-                && skel.transform.len() == 1 && skel.transform[0].order == 3
-                && skel.ik.len() == 1 && skel.ik[0].order == 4
-                && ["sl1", "ph1", "pa1", "tr1", "ik1"].iter().all(|n| rig.contains(n));
+            let ok = skel.slider.len() == 1
+                && skel.slider[0].order == 0
+                && skel.physics.len() == 1
+                && skel.physics[0].order == 1
+                && skel.physics[0].damping == Some(0.25)
+                && skel.physics[0].mass == Some(3.0)
+                && skel.path.len() == 1
+                && skel.path[0].order == 2
+                && skel.path[0].target_slot == 0
+                && skel.transform.len() == 1
+                && skel.transform[0].order == 3
+                && skel.ik.len() == 1
+                && skel.ik[0].order == 4
+                && ["sl1", "ph1", "pa1", "tr1", "ik1"]
+                    .iter()
+                    .all(|n| rig.contains(n));
             report(
                 "v43-p2-unified-constraints",
                 ok,
@@ -1736,11 +1938,19 @@ pub fn run_selftest() -> Vec<SelftestReport> {
         Ok(skel) => {
             let c = &skel.transform[0];
             let k = &skel.animations[0].transform[0].1[0];
-            let ok = c.target == 0 && c.rotate_mix == 0.25 && c.translate_mix == 0.5
-                && c.translate_mix_y == 0.75 && c.scale_mix == 0.125 && c.scale_mix_y == 0.375
+            let ok = c.target == 0
+                && c.rotate_mix == 0.25
+                && c.translate_mix == 0.5
+                && c.translate_mix_y == 0.75
+                && c.scale_mix == 0.125
+                && c.scale_mix_y == 0.375
                 && c.shear_mix == 0.625
-                && k.rotate_mix == 0.11 && k.translate_mix == 0.22 && k.translate_mix_y == 0.33
-                && k.scale_mix == 0.44 && k.scale_mix_y == 0.55 && k.shear_mix == 0.66;
+                && k.rotate_mix == 0.11
+                && k.translate_mix == 0.22
+                && k.translate_mix_y == 0.33
+                && k.scale_mix == 0.44
+                && k.scale_mix_y == 0.55
+                && k.shear_mix == 0.66;
             report(
                 "v43-p3-transform-spellings",
                 ok,
@@ -1765,7 +1975,11 @@ pub fn run_selftest() -> Vec<SelftestReport> {
             let ok = skel.skins[0].attachments.iter().any(|(_, _, _, a)| {
                 matches!(a, Attachment::LinkedMesh { parent, .. } if parent == "parentmesh")
             });
-            report("v43-p4-linkedmesh-source", ok, "parent must resolve to planted source 'parentmesh'".into());
+            report(
+                "v43-p4-linkedmesh-source",
+                ok,
+                "parent must resolve to planted source 'parentmesh'".into(),
+            );
         }
         Err(e) => report("v43-p4-linkedmesh-source", false, e),
     }
@@ -1784,7 +1998,11 @@ pub fn run_selftest() -> Vec<SelftestReport> {
             let ok = tls.iter().any(|tl| matches!(tl, SlotTimeline::TwoColor(ks)
                 if ks.len() == 1 && ks[0].value.0 == [1.0, 0.0, 0.0, 1.0]
                     && (ks[0].value.1[2] - 1.0).abs() < 1e-6 && (ks[0].value.1[3] - 128.0 / 255.0).abs() < 1e-6));
-            report("v43-p5-rgba2", ok, "TwoColor timeline with planted light/dark must be produced".into());
+            report(
+                "v43-p5-rgba2",
+                ok,
+                "TwoColor timeline with planted light/dark must be produced".into(),
+            );
         }
         Err(e) => report("v43-p5-rgba2", false, e),
     }
@@ -1806,8 +2024,10 @@ pub fn run_selftest() -> Vec<SelftestReport> {
             let ev = Evaluator::new(&skel);
             let (local, _) = ev.fk_local(&skel.animations[0], 0.5);
             let tls = &skel.animations[0].bones[&0];
-            let carriage_ok = tls.iter().any(|tl| matches!(tl, BoneTimeline::Translate(ks)
-                if matches!(&ks[0].curve, Curve::BezierMulti(v) if v.len() == 2)));
+            let carriage_ok = tls.iter().any(|tl| {
+                matches!(tl, BoneTimeline::Translate(ks)
+                if matches!(&ks[0].curve, Curve::BezierMulti(v) if v.len() == 2))
+            });
             let ok = carriage_ok
                 && (local[0].x - 9.9122).abs() < 1e-3
                 && (local[0].y - 0.1756).abs() < 1e-3
@@ -1827,8 +2047,16 @@ pub fn run_selftest() -> Vec<SelftestReport> {
       "constraints": [ { "type": "spring", "name": "nope", "bone": "root" } ]
     }"#;
     match read_json::read_json(V43_BAD_CONSTRAINT_JSON) {
-        Err(e) => report("v43-p7-unknown-constraint-refusal", e.starts_with("SPN-JSON-CONSTRAINT"), e),
-        Ok(_) => report("v43-p7-unknown-constraint-refusal", false, "parsed an unknown constraint type".into()),
+        Err(e) => report(
+            "v43-p7-unknown-constraint-refusal",
+            e.starts_with("SPN-JSON-CONSTRAINT"),
+            e,
+        ),
+        Ok(_) => report(
+            "v43-p7-unknown-constraint-refusal",
+            false,
+            "parsed an unknown constraint type".into(),
+        ),
     }
     // P8: slider constraint + timeline parse, rig carriage, named loss.
     const V43_SLIDER_JSON: &str = r#"{
@@ -1842,11 +2070,25 @@ pub fn run_selftest() -> Vec<SelftestReport> {
         Ok(skel) => {
             let out = emit::transcode(&skel, "p8.json", "00");
             let rig = serde_json::to_string(&out.rig).unwrap();
-            let loss_ok = out.clips[0].losses.iter().any(|l| l["code"] == json!("SLIDER_NOT_BAKED"));
-            let ok = skel.slider.len() == 1 && skel.slider[0].property == "rotate"
-                && skel.animations[0].slider.len() == 1 && skel.animations[0].slider[0].1.len() == 2
-                && rig.contains("\"slider\"") && loss_ok;
-            report("v43-p8-slider", ok, format!("slider={} timelines={} lossEmitted={loss_ok}", skel.slider.len(), skel.animations[0].slider.len()));
+            let loss_ok = out.clips[0]
+                .losses
+                .iter()
+                .any(|l| l["code"] == json!("SLIDER_NOT_BAKED"));
+            let ok = skel.slider.len() == 1
+                && skel.slider[0].property == "rotate"
+                && skel.animations[0].slider.len() == 1
+                && skel.animations[0].slider[0].1.len() == 2
+                && rig.contains("\"slider\"")
+                && loss_ok;
+            report(
+                "v43-p8-slider",
+                ok,
+                format!(
+                    "slider={} timelines={} lossEmitted={loss_ok}",
+                    skel.slider.len(),
+                    skel.animations[0].slider.len()
+                ),
+            );
         }
         Err(e) => report("v43-p8-slider", false, e),
     }
@@ -1869,10 +2111,22 @@ pub fn run_selftest() -> Vec<SelftestReport> {
             });
             let out = emit::transcode(&skel, "p9.json", "00");
             let side = &out.clips[0].sidecar;
-            let ok = att_ok && skel.animations[0].sequences.len() == 1
+            let ok = att_ok
+                && skel.animations[0].sequences.len() == 1
                 && side["sequences"][0]["keys"][0]["index"] == json!(3)
-                && out.clips[0].losses.iter().any(|l| l["code"] == json!("SEQUENCE_SIDECAR"));
-            report("v43-p9-sequence", ok, format!("attachmentSequence={att_ok} timelines={} sidecarIndex={}", skel.animations[0].sequences.len(), side["sequences"][0]["keys"][0]["index"]));
+                && out.clips[0]
+                    .losses
+                    .iter()
+                    .any(|l| l["code"] == json!("SEQUENCE_SIDECAR"));
+            report(
+                "v43-p9-sequence",
+                ok,
+                format!(
+                    "attachmentSequence={att_ok} timelines={} sidecarIndex={}",
+                    skel.animations[0].sequences.len(),
+                    side["sequences"][0]["keys"][0]["index"]
+                ),
+            );
         }
         Err(e) => report("v43-p9-sequence", false, e),
     }
@@ -2012,8 +2266,19 @@ pub fn inspect_file(path: &str) -> Result<Value, String> {
 /// The physics fields the oracle comparison scores, in the
 /// gate_compare.py of record's order.
 const COMPARE_FIELDS: [&str; 13] = [
-    "x", "y", "rotate", "scaleX", "shearX", "scaleY", "inertia", "strength", "damping",
-    "massInverse", "wind", "gravity", "mix",
+    "x",
+    "y",
+    "rotate",
+    "scaleX",
+    "shearX",
+    "scaleY",
+    "inertia",
+    "strength",
+    "damping",
+    "massInverse",
+    "wind",
+    "gravity",
+    "mix",
 ];
 
 fn close_f(a: Option<f64>, b: Option<f64>) -> bool {
@@ -2075,7 +2340,12 @@ pub fn compare_dirs(outroot: &str, oracle_dir: &str) -> Result<Value, String> {
                 for f in COMPARE_FIELDS {
                     if oc.get(f).is_some() {
                         bump(&mut stats, "phys_fields_oracle", 1);
-                        if mc.is_some_and(|m| close_f(m.get(f).and_then(Value::as_f64), oc.get(f).and_then(Value::as_f64))) {
+                        if mc.is_some_and(|m| {
+                            close_f(
+                                m.get(f).and_then(Value::as_f64),
+                                oc.get(f).and_then(Value::as_f64),
+                            )
+                        }) {
                             bump(&mut stats, "phys_fields_match", 1);
                         } else {
                             bump(&mut stats, "phys_fields_mismatch", 1);
@@ -2148,21 +2418,33 @@ pub fn compare_dirs(outroot: &str, oracle_dir: &str) -> Result<Value, String> {
                         for pt in pts {
                             if let Some(tls) = pt["timelines"].as_array() {
                                 for tl in tls {
-                                    bump(&mut stats, "phys_tl_keys", tl["keys"].as_array().map(|k| k.len() as u64).unwrap_or(0));
+                                    bump(
+                                        &mut stats,
+                                        "phys_tl_keys",
+                                        tl["keys"].as_array().map(|k| k.len() as u64).unwrap_or(0),
+                                    );
                                 }
                             }
                         }
                     }
                     if let Some(sqs) = s["sequences"].as_array() {
                         for sq in sqs {
-                            bump(&mut stats, "seq_tl_keys", sq["keys"].as_array().map(|k| k.len() as u64).unwrap_or(0));
+                            bump(
+                                &mut stats,
+                                "seq_tl_keys",
+                                sq["keys"].as_array().map(|k| k.len() as u64).unwrap_or(0),
+                            );
                         }
                     }
                 }
             }
         }
         // PHYSICS_NOT_BAKED losses from the summary
-        let summ = read_json_file(&std::path::Path::new(outroot).join(&name).join("summary.json"))?;
+        let summ = read_json_file(
+            &std::path::Path::new(outroot)
+                .join(&name)
+                .join("summary.json"),
+        )?;
         if let Some(anims) = summ["animations"].as_array() {
             for a in anims {
                 if let Some(losses) = a["losses"].as_array() {

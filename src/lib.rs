@@ -8,6 +8,7 @@
 pub mod a2a;
 pub mod app;
 pub mod card;
+pub mod config;
 pub mod emit;
 pub mod guard;
 pub mod mcp;

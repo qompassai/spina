@@ -32,7 +32,7 @@ use rmcp::model::{
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use tokio::sync::Mutex;
 
 use crate::app;
@@ -106,10 +106,9 @@ fn req_str(args: &Value, key: &str) -> Result<String, ToolError> {
 pub fn dispatch(name: &str, args: &Value) -> Result<Value, ToolError> {
     match name {
         "census" => {
-            let paths = args
-                .get("paths")
-                .and_then(Value::as_array)
-                .ok_or_else(|| ToolError::arg("argument `paths` is required and must be an array"))?;
+            let paths = args.get("paths").and_then(Value::as_array).ok_or_else(|| {
+                ToolError::arg("argument `paths` is required and must be an array")
+            })?;
             let mut rows = Vec::with_capacity(paths.len());
             for p in paths {
                 let p = p
@@ -475,8 +474,8 @@ const DUPLEX_BUFFER_BYTES: usize = 1024 * 1024;
 const PUMP_DRAIN_SECS: u64 = 2;
 
 async fn run_stdio() -> std::io::Result<()> {
-    use rmcp::ServiceExt;
     use rmcp::transport::async_rw::AsyncRwTransport;
+    use rmcp::ServiceExt;
 
     let (client_side, server_side) = tokio::io::duplex(DUPLEX_BUFFER_BYTES);
     let (server_read, server_write) = tokio::io::split(server_side);

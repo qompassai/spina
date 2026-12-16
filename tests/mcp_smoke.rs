@@ -13,10 +13,10 @@
 
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{channel, Receiver};
 use std::time::Duration;
 
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 const PV: &str = "2026-07-28";
 
@@ -226,7 +226,10 @@ fn mcp_fleet_smoke() {
         json!({"protocolVersion": "2025-06-18", "capabilities": {},
                "clientInfo": {"name": "legacy", "version": "0"}}),
     );
-    b.check("initialize_refused_-32022", resp["error"]["code"] == json!(-32022));
+    b.check(
+        "initialize_refused_-32022",
+        resp["error"]["code"] == json!(-32022),
+    );
     b.check(
         "initialize_refusal_names_supported",
         resp["error"]["data"]["supported"] == json!([PV]),
@@ -295,7 +298,11 @@ fn mcp_fleet_smoke() {
         })
         .unwrap_or_default();
     wire_names.sort();
-    let mut want: Vec<String> = spina::mcp::TOOL_NAMES.iter().copied().map(str::to_string).collect();
+    let mut want: Vec<String> = spina::mcp::TOOL_NAMES
+        .iter()
+        .copied()
+        .map(str::to_string)
+        .collect();
     want.sort();
     b.check("tools_list_matches_surface_of_record", wire_names == want);
     b.check(
@@ -358,10 +365,7 @@ fn mcp_fleet_smoke() {
     );
 
     // A real call: selftest passes end to end.
-    let resp = c.request(
-        "tools/call",
-        json!({"name": "selftest", "arguments": {}}),
-    );
+    let resp = c.request("tools/call", json!({"name": "selftest", "arguments": {}}));
     let text = tool_result_text(&resp);
     let payload: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
     b.check(
@@ -393,10 +397,7 @@ fn mcp_fleet_smoke() {
 
     // Adversarial: unknown tool is a protocol error; a malformed
     // call is a typed isError result, not a crash.
-    let resp = c.request(
-        "tools/call",
-        json!({"name": "nope", "arguments": {}}),
-    );
+    let resp = c.request("tools/call", json!({"name": "nope", "arguments": {}}));
     b.check(
         "unknown_tool_is_invalid_params",
         resp["error"]["code"] == json!(-32602),
@@ -413,10 +414,8 @@ fn mcp_fleet_smoke() {
     // which would skip a stray frame and hide the evidence). The
     // very next frame must carry the follow-up request's id.
     c.send_raw(
-        &serde_json::to_string(
-            &json!({"jsonrpc": "2.0", "method": "tools/call",
-                    "params": {"name": "selftest", "arguments": {}}}),
-        )
+        &serde_json::to_string(&json!({"jsonrpc": "2.0", "method": "tools/call",
+                    "params": {"name": "selftest", "arguments": {}}}))
         .unwrap(),
     );
     c.send_raw(

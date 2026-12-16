@@ -177,11 +177,26 @@ pub struct PhysicsData {
 impl PhysicsData {
     pub fn basic(name: String, order: u32, bone: usize) -> Self {
         PhysicsData {
-            name, order, bone,
-            x: None, y: None, rotate: None, scale_x: None, shear_x: None,
-            limit: None, inertia: None, strength: None, damping: None,
-            mass: None, gravity: None, wind_global: None, fps: None,
-            scale_y: None, mass_inverse: None, wind: None, mix: None,
+            name,
+            order,
+            bone,
+            x: None,
+            y: None,
+            rotate: None,
+            scale_x: None,
+            shear_x: None,
+            limit: None,
+            inertia: None,
+            strength: None,
+            damping: None,
+            mass: None,
+            gravity: None,
+            wind_global: None,
+            fps: None,
+            scale_y: None,
+            mass_inverse: None,
+            wind: None,
+            mix: None,
             skin_required: false,
         }
     }
@@ -451,10 +466,23 @@ pub struct TransformKey {
 }
 
 impl TransformKey {
-    pub fn new(time: f32, rotate_mix: f32, translate_mix: f32, scale_mix: f32, shear_mix: f32, curve: Curve) -> Self {
+    pub fn new(
+        time: f32,
+        rotate_mix: f32,
+        translate_mix: f32,
+        scale_mix: f32,
+        shear_mix: f32,
+        curve: Curve,
+    ) -> Self {
         TransformKey {
-            time, rotate_mix, translate_mix, scale_mix, shear_mix, curve,
-            translate_mix_y: translate_mix, scale_mix_y: scale_mix,
+            time,
+            rotate_mix,
+            translate_mix,
+            scale_mix,
+            shear_mix,
+            curve,
+            translate_mix_y: translate_mix,
+            scale_mix_y: scale_mix,
         }
     }
 }

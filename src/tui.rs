@@ -47,10 +47,7 @@ fn scan_dir(dir: &Path) -> Vec<PathBuf> {
         .map(|rd| {
             rd.filter_map(|e| e.ok())
                 .map(|e| e.path())
-                .filter(|p| {
-                    p.extension()
-                        .is_some_and(|x| x == "skel" || x == "json")
-                })
+                .filter(|p| p.extension().is_some_and(|x| x == "skel" || x == "json"))
                 .collect()
         })
         .unwrap_or_default();
@@ -156,12 +153,15 @@ impl App {
                         ));
                         lines.push(format!(
                             "ik {} · transform {} · path {} · physics {} · slider {} · events {}",
-                            c["ik"], c["transform"], c["path"], c["physics"], c["slider"],
+                            c["ik"],
+                            c["transform"],
+                            c["path"],
+                            c["physics"],
+                            c["slider"],
                             c["events"]
                         ));
                         if let Some(names) = c["animNames"].as_array() {
-                            let names: Vec<&str> =
-                                names.iter().filter_map(Value::as_str).collect();
+                            let names: Vec<&str> = names.iter().filter_map(Value::as_str).collect();
                             lines.push(format!("animations: {}", names.join(", ")));
                         }
                     } else {
@@ -242,7 +242,11 @@ fn draw(frame: &mut ratatui::Frame, app: &App) {
             }
         )),
     ]))
-    .block(Block::default().borders(Borders::ALL).title("Spine transcoder"));
+    .block(
+        Block::default()
+            .borders(Borders::ALL)
+            .title("Spine transcoder"),
+    );
     frame.render_widget(title, rows[0]);
 
     let cols = Layout::default()
@@ -289,8 +293,7 @@ fn draw(frame: &mut ratatui::Frame, app: &App) {
 pub fn dump_frame(dir: &str) -> Result<String, String> {
     let app = App::new(Path::new(dir));
     let backend = TestBackend::new(100, 30);
-    let mut terminal =
-        Terminal::new(backend).map_err(|e| format!("SPN-TUI: {e}"))?;
+    let mut terminal = Terminal::new(backend).map_err(|e| format!("SPN-TUI: {e}"))?;
     terminal
         .draw(|f| draw(f, &app))
         .map_err(|e| format!("SPN-TUI: {e}"))?;
@@ -369,8 +372,14 @@ mod tests {
         let dir = std::env::temp_dir().join("spina-tui-test-empty");
         let _ = std::fs::create_dir_all(&dir);
         let text = dump_frame(&dir.to_string_lossy()).unwrap();
-        assert!(text.contains("spina"), "frame must carry the title:\n{text}");
-        assert!(text.contains("Files"), "frame must carry the file pane:\n{text}");
+        assert!(
+            text.contains("spina"),
+            "frame must carry the title:\n{text}"
+        );
+        assert!(
+            text.contains("Files"),
+            "frame must carry the file pane:\n{text}"
+        );
         assert!(
             text.contains("no skeleton files"),
             "empty dir must render its empty state:\n{text}"
@@ -387,7 +396,13 @@ mod tests {
         )
         .unwrap();
         let text = dump_frame(&dir.to_string_lossy()).unwrap();
-        assert!(text.contains("mini.json"), "frame must list the file:\n{text}");
-        assert!(text.contains("4.2.38"), "frame must show its census:\n{text}");
+        assert!(
+            text.contains("mini.json"),
+            "frame must list the file:\n{text}"
+        );
+        assert!(
+            text.contains("4.2.38"),
+            "frame must show its census:\n{text}"
+        );
     }
 }

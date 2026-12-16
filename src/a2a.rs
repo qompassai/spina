@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use crate::card;
 use crate::mcp;
@@ -174,14 +174,9 @@ fn parse_send(params: &Value) -> Result<(String, Option<(String, Value)>), Strin
         }
         if let Some(data) = part.get("data") {
             if let Some(tool) = data.get("tool").and_then(Value::as_str) {
-                let arguments = data
-                    .get("arguments")
-                    .cloned()
-                    .unwrap_or_else(|| json!({}));
+                let arguments = data.get("arguments").cloned().unwrap_or_else(|| json!({}));
                 if !arguments.is_object() {
-                    return Err(
-                        "the tool data part's `arguments` must be an object".to_string()
-                    );
+                    return Err("the tool data part's `arguments` must be an object".to_string());
                 }
                 call = Some((tool.to_string(), arguments));
             }
@@ -197,8 +192,7 @@ fn parse_send(params: &Value) -> Result<(String, Option<(String, Value)>), Strin
 }
 
 fn handle_send(store: &Store, params: &Value) -> Result<Value, (i32, String)> {
-    let (context_id, call) =
-        parse_send(params).map_err(|e| (INVALID_PARAMS, e))?;
+    let (context_id, call) = parse_send(params).map_err(|e| (INVALID_PARAMS, e))?;
     let id = store.next_id();
     let mut task = json!({
         "id": id,
@@ -229,10 +223,7 @@ fn handle_send(store: &Store, params: &Value) -> Result<Value, (i32, String)> {
             }]);
         }
         Err(e) => {
-            task["status"] = status(
-                "TASK_STATE_FAILED",
-                Some(agent_message(&e.to_payload())),
-            );
+            task["status"] = status("TASK_STATE_FAILED", Some(agent_message(&e.to_payload())));
         }
     }
     store.put(task.clone());
@@ -241,7 +232,11 @@ fn handle_send(store: &Store, params: &Value) -> Result<Value, (i32, String)> {
 
 fn handle_rpc(store: &Store, frame: &Value) -> Value {
     let Some(object) = frame.as_object() else {
-        return rpc_error(&Value::Null, INVALID_REQUEST, "request must be a JSON object");
+        return rpc_error(
+            &Value::Null,
+            INVALID_REQUEST,
+            "request must be a JSON object",
+        );
     };
     let id = object.get("id").cloned().unwrap_or(Value::Null);
     let Some(method) = object.get("method").and_then(Value::as_str) else {
@@ -338,9 +333,7 @@ fn read_request(stream: &mut TcpStream) -> std::io::Result<Option<(String, Strin
 }
 
 fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    haystack
-        .windows(needle.len())
-        .position(|w| w == needle)
+    haystack.windows(needle.len()).position(|w| w == needle)
 }
 
 fn respond(stream: &mut TcpStream, status: u16, reason: &str, body: &Value) {
@@ -393,8 +386,7 @@ fn handle_connection(store: &Store, base_url: &str, mut stream: TcpStream) {
 /// the loopback [`DEFAULT_BIND`].
 pub fn serve(bind: Option<&str>) -> Result<(), String> {
     let bind = bind.unwrap_or(DEFAULT_BIND);
-    let listener =
-        TcpListener::bind(bind).map_err(|e| format!("bind {bind}: {e}"))?;
+    let listener = TcpListener::bind(bind).map_err(|e| format!("bind {bind}: {e}"))?;
     let base_url = format!("http://{bind}/");
     eprintln!("spina a2a: listening on {base_url}");
     let store = Store::new();

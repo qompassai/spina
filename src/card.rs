@@ -8,7 +8,7 @@
 //! A2A server serves the same card with its own interface URL
 //! stamped in.
 
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use crate::mcp;
 

@@ -9,7 +9,7 @@ use std::net::TcpStream;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 const BIND: &str = "127.0.0.1:18731";
 const BIND2: &str = "127.0.0.1:18732";
@@ -90,7 +90,8 @@ fn a2a_card_and_task_round_trip() {
 
     // One task round trip: selftest as a task.
     let reply = rpc(
-        BIND, "message/send",
+        BIND,
+        "message/send",
         json!({"message": {"messageId": "m1", "role": "ROLE_USER", "parts": [
             {"data": {"tool": "selftest", "arguments": {}}}
         ]}}),
@@ -120,7 +121,8 @@ fn a2a_refusals() {
 
     // Malformed message (no messageId) → invalid params.
     let reply = rpc(
-        BIND2, "message/send",
+        BIND2,
+        "message/send",
         json!({"message": {"role": "ROLE_USER", "parts": [{"text": "x"}]}}),
     );
     assert_eq!(reply["error"]["code"], -32602);
@@ -128,14 +130,16 @@ fn a2a_refusals() {
     // A well-formed message naming no operation → the task fails
     // with instructions (a domain refusal, not a protocol error).
     let reply = rpc(
-        BIND2, "message/send",
+        BIND2,
+        "message/send",
         json!({"message": {"messageId": "m2", "role": "ROLE_USER", "parts": [{"text": "hello"}]}}),
     );
     assert_eq!(reply["result"]["status"]["state"], "TASK_STATE_FAILED");
 
     // A task naming an unknown tool fails with the typed payload.
     let reply = rpc(
-        BIND2, "message/send",
+        BIND2,
+        "message/send",
         json!({"message": {"messageId": "m3", "role": "ROLE_USER", "parts": [
             {"data": {"tool": "nope", "arguments": {}}}
         ]}}),
@@ -154,7 +158,8 @@ fn a2a_refusals() {
     let reply = rpc(BIND2, "tasks/get", json!({"id": "task-999999"}));
     assert_eq!(reply["error"]["code"], -32001);
     let sent = rpc(
-        BIND2, "message/send",
+        BIND2,
+        "message/send",
         json!({"message": {"messageId": "m4", "role": "ROLE_USER", "parts": [
             {"data": {"tool": "selftest", "arguments": {}}}
         ]}}),

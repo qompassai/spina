@@ -12,7 +12,10 @@ fn cap(n: usize) -> usize {
 }
 
 fn f(v: &Value, key: &str, default: f32) -> f32 {
-    v.get(key).and_then(|x| x.as_f64()).map(|x| x as f32).unwrap_or(default)
+    v.get(key)
+        .and_then(|x| x.as_f64())
+        .map(|x| x as f32)
+        .unwrap_or(default)
 }
 fn s<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
     v.get(key).and_then(|x| x.as_str())
@@ -70,12 +73,14 @@ fn curve_of_multi(k: &Value) -> Curve {
         Some(Value::Array(a)) if a.len() > 4 && a.len() % 4 == 0 => {
             let segs: Vec<[f32; 4]> = a
                 .chunks(4)
-                .map(|c| [
-                    c[0].as_f64().unwrap_or(0.0) as f32,
-                    c[1].as_f64().unwrap_or(0.0) as f32,
-                    c[2].as_f64().unwrap_or(1.0) as f32,
-                    c[3].as_f64().unwrap_or(1.0) as f32,
-                ])
+                .map(|c| {
+                    [
+                        c[0].as_f64().unwrap_or(0.0) as f32,
+                        c[1].as_f64().unwrap_or(0.0) as f32,
+                        c[2].as_f64().unwrap_or(1.0) as f32,
+                        c[3].as_f64().unwrap_or(1.0) as f32,
+                    ]
+                })
                 .collect();
             Curve::BezierMulti(segs)
         }
@@ -83,7 +88,11 @@ fn curve_of_multi(k: &Value) -> Curve {
     }
 }
 fn curve_pick(k: &Value, multi: bool) -> Curve {
-    if multi { curve_of_multi(k) } else { curve_of(k) }
+    if multi {
+        curve_of_multi(k)
+    } else {
+        curve_of(k)
+    }
 }
 
 fn transform_mode(name: &str) -> u8 {
@@ -106,7 +115,9 @@ fn blend_mode(name: &str) -> u8 {
 
 pub fn read_json(text: &str) -> Result<SkeletonData, String> {
     let root: Value = serde_json::from_str(text).map_err(|e| format!("SPN-JSON-PARSE: {e}"))?;
-    let skel_j = root.get("skeleton").ok_or("SPN-JSON-SCHEMA: missing skeleton")?;
+    let skel_j = root
+        .get("skeleton")
+        .ok_or("SPN-JSON-SCHEMA: missing skeleton")?;
     let version = s(skel_j, "spine").unwrap_or("").to_string();
     if version.is_empty() {
         return Err("SPN-JSON-SCHEMA: missing skeleton.spine version".into());
@@ -129,8 +140,14 @@ pub fn read_json(text: &str) -> Result<SkeletonData, String> {
     // union member beside the 4.2 and legacy arms — never a widening
     // of either. 4.4+ continues to refuse by name.
     let v43 = maj == 4 && min == 3;
-    if !((maj == 3 && min == 8) || legacy || (maj == 4 && (min == 0 || min == 1 || min == 2)) || v43) {
-        return Err(format!("SPN-READ-VERSION: unsupported Spine version {version}"));
+    if !((maj == 3 && min == 8)
+        || legacy
+        || (maj == 4 && (min == 0 || min == 1 || min == 2))
+        || v43)
+    {
+        return Err(format!(
+            "SPN-READ-VERSION: unsupported Spine version {version}"
+        ));
     }
     if legacy {
         audit_legacy_json(&root)?;
@@ -163,7 +180,9 @@ pub fn read_json(text: &str) -> Result<SkeletonData, String> {
         for bj in bones {
             let name = s(bj, "name").unwrap_or("").to_string();
             let parent = s(bj, "parent").and_then(|p| skel.bone_index(p));
-            let mode = s(bj, "transform").or_else(|| s(bj, "inherit")).unwrap_or("normal");
+            let mode = s(bj, "transform")
+                .or_else(|| s(bj, "inherit"))
+                .unwrap_or("normal");
             skel.bones.push(BoneData {
                 name,
                 parent,
@@ -198,14 +217,20 @@ pub fn read_json(text: &str) -> Result<SkeletonData, String> {
     if let Some(iks) = arr(&root, "ik") {
         for ij in iks {
             let bones = arr(ij, "bones")
-                .map(|a| a.iter().filter_map(|n| n.as_str().and_then(|n| skel.bone_index(n))).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|n| n.as_str().and_then(|n| skel.bone_index(n)))
+                        .collect()
+                })
                 .unwrap_or_default();
             skel.ik.push(IkData {
                 name: s(ij, "name").unwrap_or("").to_string(),
                 order: ij.get("order").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
                 skin_required: b(ij, "skin", false),
                 bones,
-                target: s(ij, "target").and_then(|n| skel.bone_index(n)).unwrap_or(0),
+                target: s(ij, "target")
+                    .and_then(|n| skel.bone_index(n))
+                    .unwrap_or(0),
                 mix: f(ij, "mix", 1.0),
                 softness: f(ij, "softness", 0.0),
                 bend_positive: b(ij, "bendPositive", true),
@@ -229,9 +254,17 @@ pub fn read_json(text: &str) -> Result<SkeletonData, String> {
             // the rest.
             let bone_list: Vec<usize> = if legacy {
                 arr(tj, "bones")
-                    .map(|a| a.iter().filter_map(|n| n.as_str().and_then(|n| skel.bone_index(n))).collect())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|n| n.as_str().and_then(|n| skel.bone_index(n)))
+                            .collect()
+                    })
                     .filter(|v: &Vec<usize>| !v.is_empty())
-                    .or_else(|| s(tj, "bone").and_then(|n| skel.bone_index(n)).map(|i| vec![i]))
+                    .or_else(|| {
+                        s(tj, "bone")
+                            .and_then(|n| skel.bone_index(n))
+                            .map(|i| vec![i])
+                    })
                     .unwrap_or_else(|| vec![0])
             } else {
                 vec![arr(tj, "bones")
@@ -242,30 +275,32 @@ pub fn read_json(text: &str) -> Result<SkeletonData, String> {
                     .unwrap_or(0)]
             };
             for bone in bone_list {
-            skel.transform.push(TransformData {
-                name: s(tj, "name").unwrap_or("").to_string(),
-                order: tj.get("order").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
-                skin_required: b(tj, "skin", false),
-                bone,
-                target: s(tj, "target").and_then(|n| skel.bone_index(n)).unwrap_or(0),
-                local: b(tj, "local", false),
-                relative: b(tj, "relative", false),
-                offset_rotation: f(tj, "rotation", 0.0),
-                offset_x: f(tj, "x", 0.0),
-                offset_y: f(tj, "y", 0.0),
-                offset_scale_x: f(tj, "scaleX", 0.0),
-                offset_scale_y: f(tj, "scaleY", 0.0),
-                offset_shear_y: f(tj, "shearY", 0.0),
-                rotate_mix: f(tj, "rotateMix", 1.0),
-                translate_mix: f(tj, "translateMix", 1.0),
-                scale_mix: f(tj, "scaleMix", 1.0),
-                shear_mix: f(tj, "shearMix", 1.0),
-                translate_mix_y: f(tj, "translateMix", 1.0),
-                scale_mix_y: f(tj, "scaleMix", 1.0),
-                local_source: b(tj, "local", false),
-                local_target: false,
-                properties_json: None,
-            });
+                skel.transform.push(TransformData {
+                    name: s(tj, "name").unwrap_or("").to_string(),
+                    order: tj.get("order").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
+                    skin_required: b(tj, "skin", false),
+                    bone,
+                    target: s(tj, "target")
+                        .and_then(|n| skel.bone_index(n))
+                        .unwrap_or(0),
+                    local: b(tj, "local", false),
+                    relative: b(tj, "relative", false),
+                    offset_rotation: f(tj, "rotation", 0.0),
+                    offset_x: f(tj, "x", 0.0),
+                    offset_y: f(tj, "y", 0.0),
+                    offset_scale_x: f(tj, "scaleX", 0.0),
+                    offset_scale_y: f(tj, "scaleY", 0.0),
+                    offset_shear_y: f(tj, "shearY", 0.0),
+                    rotate_mix: f(tj, "rotateMix", 1.0),
+                    translate_mix: f(tj, "translateMix", 1.0),
+                    scale_mix: f(tj, "scaleMix", 1.0),
+                    shear_mix: f(tj, "shearMix", 1.0),
+                    translate_mix_y: f(tj, "translateMix", 1.0),
+                    scale_mix_y: f(tj, "scaleMix", 1.0),
+                    local_source: b(tj, "local", false),
+                    local_target: false,
+                    properties_json: None,
+                });
             }
         }
     }
@@ -273,17 +308,34 @@ pub fn read_json(text: &str) -> Result<SkeletonData, String> {
     if let Some(pcs) = arr(&root, "path") {
         for pj in pcs {
             let bones = arr(pj, "bones")
-                .map(|a| a.iter().filter_map(|n| n.as_str().and_then(|n| skel.bone_index(n))).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|n| n.as_str().and_then(|n| skel.bone_index(n)))
+                        .collect()
+                })
                 .unwrap_or_default();
             skel.path.push(PathData {
                 name: s(pj, "name").unwrap_or("").to_string(),
                 order: pj.get("order").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
                 skin_required: b(pj, "skin", false),
                 bones,
-                target_slot: s(pj, "target").and_then(|n| skel.slot_index(n)).unwrap_or(0),
-                position_mode: match s(pj, "positionMode") { Some("fixed") => 0, _ => 1 },
-                spacing_mode: match s(pj, "spacingMode") { Some("fixed") => 1, Some("percent") => 2, _ => 0 },
-                rotate_mode: match s(pj, "rotateMode") { Some("chain") => 1, Some("chainScale") => 2, _ => 0 },
+                target_slot: s(pj, "target")
+                    .and_then(|n| skel.slot_index(n))
+                    .unwrap_or(0),
+                position_mode: match s(pj, "positionMode") {
+                    Some("fixed") => 0,
+                    _ => 1,
+                },
+                spacing_mode: match s(pj, "spacingMode") {
+                    Some("fixed") => 1,
+                    Some("percent") => 2,
+                    _ => 0,
+                },
+                rotate_mode: match s(pj, "rotateMode") {
+                    Some("chain") => 1,
+                    Some("chainScale") => 2,
+                    _ => 0,
+                },
                 offset_rotation: f(pj, "rotation", 0.0),
                 position: f(pj, "position", 0.0),
                 spacing: f(pj, "spacing", 0.0),
@@ -338,14 +390,20 @@ pub fn read_json(text: &str) -> Result<SkeletonData, String> {
                 match ty {
                     "ik" => {
                         let bones = arr(cj, "bones")
-                            .map(|a| a.iter().filter_map(|n| n.as_str().and_then(|n| skel.bone_index(n))).collect())
+                            .map(|a| {
+                                a.iter()
+                                    .filter_map(|n| n.as_str().and_then(|n| skel.bone_index(n)))
+                                    .collect()
+                            })
                             .unwrap_or_default();
                         skel.ik.push(IkData {
                             name,
                             order,
                             skin_required: b(cj, "skin", false),
                             bones,
-                            target: s(cj, "target").and_then(|n| skel.bone_index(n)).unwrap_or(0),
+                            target: s(cj, "target")
+                                .and_then(|n| skel.bone_index(n))
+                                .unwrap_or(0),
                             mix: f(cj, "mix", 1.0),
                             softness: f(cj, "softness", 0.0),
                             bend_positive: b(cj, "bendPositive", true),
@@ -374,7 +432,9 @@ pub fn read_json(text: &str) -> Result<SkeletonData, String> {
                             order,
                             skin_required: b(cj, "skin", false),
                             bone,
-                            target: s(cj, "source").and_then(|n| skel.bone_index(n)).unwrap_or(0),
+                            target: s(cj, "source")
+                                .and_then(|n| skel.bone_index(n))
+                                .unwrap_or(0),
                             local: local_source || local_target,
                             relative: false,
                             offset_rotation: f(cj, "rotation", 0.0),
@@ -396,7 +456,11 @@ pub fn read_json(text: &str) -> Result<SkeletonData, String> {
                     }
                     "path" => {
                         let bones = arr(cj, "bones")
-                            .map(|a| a.iter().filter_map(|n| n.as_str().and_then(|n| skel.bone_index(n))).collect())
+                            .map(|a| {
+                                a.iter()
+                                    .filter_map(|n| n.as_str().and_then(|n| skel.bone_index(n)))
+                                    .collect()
+                            })
                             .unwrap_or_default();
                         skel.path.push(PathData {
                             name,
@@ -404,10 +468,23 @@ pub fn read_json(text: &str) -> Result<SkeletonData, String> {
                             skin_required: b(cj, "skin", false),
                             bones,
                             // 4.3 target slot key is `slot`, not `target`.
-                            target_slot: s(cj, "slot").and_then(|n| skel.slot_index(n)).unwrap_or(0),
-                            position_mode: match s(cj, "positionMode") { Some("fixed") => 0, _ => 1 },
-                            spacing_mode: match s(cj, "spacingMode") { Some("fixed") => 1, Some("percent") => 2, _ => 0 },
-                            rotate_mode: match s(cj, "rotateMode") { Some("chain") => 1, Some("chainScale") => 2, _ => 0 },
+                            target_slot: s(cj, "slot")
+                                .and_then(|n| skel.slot_index(n))
+                                .unwrap_or(0),
+                            position_mode: match s(cj, "positionMode") {
+                                Some("fixed") => 0,
+                                _ => 1,
+                            },
+                            spacing_mode: match s(cj, "spacingMode") {
+                                Some("fixed") => 1,
+                                Some("percent") => 2,
+                                _ => 0,
+                            },
+                            rotate_mode: match s(cj, "rotateMode") {
+                                Some("chain") => 1,
+                                Some("chainScale") => 2,
+                                _ => 0,
+                            },
                             offset_rotation: f(cj, "rotation", 0.0),
                             position: f(cj, "position", 0.0),
                             spacing: f(cj, "spacing", 0.0),
@@ -471,11 +548,55 @@ pub fn read_json(text: &str) -> Result<SkeletonData, String> {
             for sj in list {
                 let mut skin = Skin {
                     name: s(sj, "name").unwrap_or("default").to_string(),
-                    bones: arr(sj, "bones").map(|a| a.iter().filter_map(|n| n.as_str().and_then(|n| skel.bone_index(n))).collect()).unwrap_or_default(),
-                    ik: arr(sj, "ik").map(|a| a.iter().filter_map(|n| n.as_str().and_then(|n| skel.ik.iter().position(|c| &c.name == n))).collect()).unwrap_or_default(),
-                    transform: arr(sj, "transform").map(|a| a.iter().filter_map(|n| n.as_str().and_then(|n| skel.transform.iter().position(|c| &c.name == n))).collect()).unwrap_or_default(),
-                    path: arr(sj, "path").map(|a| a.iter().filter_map(|n| n.as_str().and_then(|n| skel.path.iter().position(|c| &c.name == n))).collect()).unwrap_or_default(),
-                    physics: arr(sj, "physics").map(|a| a.iter().filter_map(|n| n.as_str().and_then(|n| skel.physics.iter().position(|c| &c.name == n))).collect()).unwrap_or_default(),
+                    bones: arr(sj, "bones")
+                        .map(|a| {
+                            a.iter()
+                                .filter_map(|n| n.as_str().and_then(|n| skel.bone_index(n)))
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                    ik: arr(sj, "ik")
+                        .map(|a| {
+                            a.iter()
+                                .filter_map(|n| {
+                                    n.as_str()
+                                        .and_then(|n| skel.ik.iter().position(|c| &c.name == n))
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                    transform: arr(sj, "transform")
+                        .map(|a| {
+                            a.iter()
+                                .filter_map(|n| {
+                                    n.as_str().and_then(|n| {
+                                        skel.transform.iter().position(|c| &c.name == n)
+                                    })
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                    path: arr(sj, "path")
+                        .map(|a| {
+                            a.iter()
+                                .filter_map(|n| {
+                                    n.as_str()
+                                        .and_then(|n| skel.path.iter().position(|c| &c.name == n))
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                    physics: arr(sj, "physics")
+                        .map(|a| {
+                            a.iter()
+                                .filter_map(|n| {
+                                    n.as_str().and_then(|n| {
+                                        skel.physics.iter().position(|c| &c.name == n)
+                                    })
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default(),
                     attachments: vec![],
                 };
                 if let Some(atts) = sj.get("attachments").and_then(|x| x.as_object()) {
@@ -491,7 +612,11 @@ pub fn read_json(text: &str) -> Result<SkeletonData, String> {
             for name in names {
                 let mut skin = Skin {
                     name: name.clone(),
-                    bones: vec![], ik: vec![], transform: vec![], path: vec![], physics: vec![],
+                    bones: vec![],
+                    ik: vec![],
+                    transform: vec![],
+                    path: vec![],
+                    physics: vec![],
                     attachments: vec![],
                 };
                 if let Some(atts) = map[name].as_object() {
@@ -503,10 +628,18 @@ pub fn read_json(text: &str) -> Result<SkeletonData, String> {
         _ => {}
     }
     if skel.skins.is_empty() || skel.skins[0].name != "default" {
-        skel.skins.insert(0, Skin {
-            name: "default".into(), bones: vec![], ik: vec![], transform: vec![],
-            path: vec![], physics: vec![], attachments: vec![],
-        });
+        skel.skins.insert(
+            0,
+            Skin {
+                name: "default".into(),
+                bones: vec![],
+                ik: vec![],
+                transform: vec![],
+                path: vec![],
+                physics: vec![],
+                attachments: vec![],
+            },
+        );
     }
     // events
     if let Some(evs) = root.get("events").and_then(|x| x.as_object()) {
@@ -615,7 +748,12 @@ fn read_attachment_json(aj: &Value, key_name: &str, v43: bool) -> Result<Attachm
         aj.get("sequence").and_then(|sq| {
             let cnt = sq.get("count").and_then(|x| x.as_u64())?;
             let start = sq.get("start").and_then(|x| x.as_u64()).unwrap_or(0);
-            Some(SequenceData { count: cnt as u32, start: start as u32, digits: None, setup: None })
+            Some(SequenceData {
+                count: cnt as u32,
+                start: start as u32,
+                digits: None,
+                setup: None,
+            })
         })
     } else {
         None
@@ -635,8 +773,12 @@ fn read_attachment_json(aj: &Value, key_name: &str, v43: bool) -> Result<Attachm
             seq_name: None,
         }),
         "mesh" | "skinnedmesh" | "weightedmesh" => {
-            let uvs: Vec<f32> = arr(aj, "uvs").map(|a| a.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect()).unwrap_or_default();
-            let triangles: Vec<u16> = arr(aj, "triangles").map(|a| a.iter().map(|x| x.as_u64().unwrap_or(0) as u16).collect()).unwrap_or_default();
+            let uvs: Vec<f32> = arr(aj, "uvs")
+                .map(|a| a.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect())
+                .unwrap_or_default();
+            let triangles: Vec<u16> = arr(aj, "triangles")
+                .map(|a| a.iter().map(|x| x.as_u64().unwrap_or(0) as u16).collect())
+                .unwrap_or_default();
             let vertices = read_vertices_json(aj, uvs.len() / 2);
             Ok(Attachment::Mesh {
                 path: s(aj, "path").map(|x| x.to_string()),
@@ -645,7 +787,9 @@ fn read_attachment_json(aj: &Value, key_name: &str, v43: bool) -> Result<Attachm
                 triangles,
                 vertices,
                 hull: aj.get("hull").and_then(|x| x.as_u64()).unwrap_or(0) as usize,
-                edges: arr(aj, "edges").map(|a| a.iter().map(|x| x.as_u64().unwrap_or(0) as u16).collect()).unwrap_or_default(),
+                edges: arr(aj, "edges")
+                    .map(|a| a.iter().map(|x| x.as_u64().unwrap_or(0) as u16).collect())
+                    .unwrap_or_default(),
                 width: f(aj, "width", 0.0),
                 height: f(aj, "height", 0.0),
                 sequence,
@@ -659,7 +803,10 @@ fn read_attachment_json(aj: &Value, key_name: &str, v43: bool) -> Result<Attachm
             // attachment's own key name there would silently
             // self-parent every linked mesh (hazard H3).
             parent: if v43 {
-                s(aj, "source").or_else(|| s(aj, "parent")).unwrap_or(key_name).to_string()
+                s(aj, "source")
+                    .or_else(|| s(aj, "parent"))
+                    .unwrap_or(key_name)
+                    .to_string()
             } else {
                 s(aj, "parent").unwrap_or(key_name).to_string()
             },
@@ -670,7 +817,11 @@ fn read_attachment_json(aj: &Value, key_name: &str, v43: bool) -> Result<Attachm
         }),
         "boundingbox" => {
             let vc = aj.get("vertexCount").and_then(|x| x.as_u64()).unwrap_or(0) as usize;
-            Ok(Attachment::BoundingBox { vertex_count: vc, vertices: read_vertices_json(aj, vc), color })
+            Ok(Attachment::BoundingBox {
+                vertex_count: vc,
+                vertices: read_vertices_json(aj, vc),
+                color,
+            })
         }
         "path" => {
             let vc = aj.get("vertexCount").and_then(|x| x.as_u64()).unwrap_or(0) as usize;
@@ -679,7 +830,9 @@ fn read_attachment_json(aj: &Value, key_name: &str, v43: bool) -> Result<Attachm
                 constant_speed: b(aj, "constantSpeed", true),
                 vertex_count: vc,
                 vertices: read_vertices_json(aj, vc),
-                lengths: arr(aj, "lengths").map(|a| a.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect()).unwrap_or_default(),
+                lengths: arr(aj, "lengths")
+                    .map(|a| a.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect())
+                    .unwrap_or_default(),
                 color,
             })
         }
@@ -707,7 +860,11 @@ fn key1(keys: &Vec<Value>, val_key: &str, default: f32) -> Vec<Key1> {
 }
 fn key1m(keys: &Vec<Value>, val_key: &str, default: f32, multi: bool) -> Vec<Key1> {
     keys.iter()
-        .map(|k| Key { time: f(k, "time", 0.0), value: f(k, val_key, default), curve: curve_pick(k, multi) })
+        .map(|k| Key {
+            time: f(k, "time", 0.0),
+            value: f(k, val_key, default),
+            curve: curve_pick(k, multi),
+        })
         .collect()
 }
 fn key2(keys: &Vec<Value>, default: (f32, f32)) -> Vec<Key2> {
@@ -723,7 +880,14 @@ fn key2m(keys: &Vec<Value>, default: (f32, f32), multi: bool) -> Vec<Key2> {
         .collect()
 }
 
-fn read_animation_json(skel: &SkeletonData, name: &str, aj: &Value, v42: bool, legacy: bool, v43: bool) -> Result<Animation, String> {
+fn read_animation_json(
+    skel: &SkeletonData,
+    name: &str,
+    aj: &Value,
+    v42: bool,
+    legacy: bool,
+    v43: bool,
+) -> Result<Animation, String> {
     let mut anim = Animation::default();
     anim.name = name.to_string();
     // bones
@@ -748,11 +912,17 @@ fn read_animation_json(skel: &SkeletonData, name: &str, aj: &Value, v42: bool, l
                                 out.push(BoneTimeline::Rotate(key1(keys, "angle", 0.0)));
                             }
                         }
-                        "translate" => out.push(BoneTimeline::Translate(key2m(keys, (0.0, 0.0), v43))),
+                        "translate" => {
+                            out.push(BoneTimeline::Translate(key2m(keys, (0.0, 0.0), v43)))
+                        }
                         "scale" => out.push(BoneTimeline::Scale(key2m(keys, (1.0, 1.0), v43))),
                         "shear" => out.push(BoneTimeline::Shear(key2m(keys, (0.0, 0.0), v43))),
-                        "translatex" => out.push(BoneTimeline::TranslateX(key1m(keys, "value", 0.0, v43))),
-                        "translatey" => out.push(BoneTimeline::TranslateY(key1m(keys, "value", 0.0, v43))),
+                        "translatex" => {
+                            out.push(BoneTimeline::TranslateX(key1m(keys, "value", 0.0, v43)))
+                        }
+                        "translatey" => {
+                            out.push(BoneTimeline::TranslateY(key1m(keys, "value", 0.0, v43)))
+                        }
                         "scalex" => out.push(BoneTimeline::ScaleX(key1m(keys, "value", 1.0, v43))),
                         "scaley" => out.push(BoneTimeline::ScaleY(key1m(keys, "value", 1.0, v43))),
                         "shearx" => out.push(BoneTimeline::ShearX(key1m(keys, "value", 0.0, v43))),
@@ -813,7 +983,11 @@ fn read_animation_json(skel: &SkeletonData, name: &str, aj: &Value, v42: bool, l
                                 .iter()
                                 .map(|k| {
                                     let c = s(k, "color").map(parse_color).unwrap_or([1.0; 4]);
-                                    Key { time: f(k, "time", 0.0), value: [c[0], c[1], c[2]], curve: curve_of(k) }
+                                    Key {
+                                        time: f(k, "time", 0.0),
+                                        value: [c[0], c[1], c[2]],
+                                        curve: curve_of(k),
+                                    }
                                 })
                                 .collect();
                             out.push(SlotTimeline::Rgb(ks));
@@ -826,7 +1000,9 @@ fn read_animation_json(skel: &SkeletonData, name: &str, aj: &Value, v42: bool, l
                                     time: f(k, "time", 0.0),
                                     value: (
                                         s(k, "light").map(parse_color).unwrap_or([1.0; 4]),
-                                        s(k, "dark").map(parse_color).unwrap_or([0.0, 0.0, 0.0, 1.0]),
+                                        s(k, "dark")
+                                            .map(parse_color)
+                                            .unwrap_or([0.0, 0.0, 0.0, 1.0]),
                                     ),
                                     curve: curve_pick(k, v43),
                                 })
@@ -870,7 +1046,12 @@ fn read_animation_json(skel: &SkeletonData, name: &str, aj: &Value, v42: bool, l
             // Legacy: a multi-bone constraint was expanded into one entry
             // per bone under one name; its timeline applies to every entry.
             let idxs: Vec<usize> = if legacy {
-                skel.transform.iter().enumerate().filter(|(_, c)| &c.name == cname).map(|(i, _)| i).collect()
+                skel.transform
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, c)| &c.name == cname)
+                    .map(|(i, _)| i)
+                    .collect()
             } else {
                 match skel.transform.iter().position(|c| &c.name == cname) {
                     Some(i) => vec![i],
@@ -936,7 +1117,12 @@ fn read_animation_json(skel: &SkeletonData, name: &str, aj: &Value, v42: bool, l
                             .iter()
                             .map(|k| {
                                 if kcode == 2 {
-                                    (f(k, "time", 0.0), f(k, "rotateMix", 1.0), f(k, "translateMix", 1.0), curve_of(k))
+                                    (
+                                        f(k, "time", 0.0),
+                                        f(k, "rotateMix", 1.0),
+                                        f(k, "translateMix", 1.0),
+                                        curve_of(k),
+                                    )
                                 } else {
                                     (f(k, "time", 0.0), f(k, vkey, 0.0), 0.0, curve_of(k))
                                 }
@@ -952,16 +1138,27 @@ fn read_animation_json(skel: &SkeletonData, name: &str, aj: &Value, v42: bool, l
     // previously first key per property only)
     if let Some(phs) = aj.get("physics").and_then(|x| x.as_object()) {
         for (cname, tls) in phs {
-            let idx = skel.physics.iter().position(|c| &c.name == cname).unwrap_or(usize::MAX);
+            let idx = skel
+                .physics
+                .iter()
+                .position(|c| &c.name == cname)
+                .unwrap_or(usize::MAX);
             let mut props = Vec::new();
             if let Some(obj) = tls.as_object() {
                 for (prop, keys_v) in obj {
                     if let Some(keys) = keys_v.as_array() {
                         let ks: Vec<Key1> = keys
                             .iter()
-                            .map(|k| Key { time: f(k, "time", 0.0), value: f(k, "value", 0.0), curve: curve_pick(k, false) })
+                            .map(|k| Key {
+                                time: f(k, "time", 0.0),
+                                value: f(k, "value", 0.0),
+                                curve: curve_pick(k, false),
+                            })
                             .collect();
-                        props.push(PhysicsTimeline { property: prop.clone(), keys: ks });
+                        props.push(PhysicsTimeline {
+                            property: prop.clone(),
+                            keys: ks,
+                        });
                     }
                 }
             }
@@ -974,35 +1171,45 @@ fn read_animation_json(skel: &SkeletonData, name: &str, aj: &Value, v42: bool, l
     // a root deform key — its deform lives under `attachments`, below,
     // and the two arms must not double-count under v43)
     if !v43 {
-    if let Some(def) = aj.get("deform").and_then(|x| x.as_object()) {
-        for (skin_name, slots) in def {
-            let skin_idx = skel.skin_index(skin_name);
-            if let Some(slots) = slots.as_object() {
-                for (slot_name, meshes) in slots {
-                    let slot = match skel.slot_index(slot_name) {
-                        Some(i) => i,
-                        None => continue,
-                    };
-                    if let Some(meshes) = meshes.as_object() {
-                        for (mesh_name, keys_v) in meshes {
-                            if let Some(keys) = keys_v.as_array() {
-                                let ks: Vec<DeformKey> = keys
-                                    .iter()
-                                    .map(|k| DeformKey {
-                                        time: f(k, "time", 0.0),
-                                        offset: k.get("offset").and_then(|x| x.as_u64()).unwrap_or(0) as usize,
-                                        vertices: arr(k, "vertices").map(|a| a.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect()).unwrap_or_default(),
-                                        curve: curve_of(k),
-                                    })
-                                    .collect();
-                                anim.deform.push((skin_idx, slot, mesh_name.clone(), ks));
+        if let Some(def) = aj.get("deform").and_then(|x| x.as_object()) {
+            for (skin_name, slots) in def {
+                let skin_idx = skel.skin_index(skin_name);
+                if let Some(slots) = slots.as_object() {
+                    for (slot_name, meshes) in slots {
+                        let slot = match skel.slot_index(slot_name) {
+                            Some(i) => i,
+                            None => continue,
+                        };
+                        if let Some(meshes) = meshes.as_object() {
+                            for (mesh_name, keys_v) in meshes {
+                                if let Some(keys) = keys_v.as_array() {
+                                    let ks: Vec<DeformKey> = keys
+                                        .iter()
+                                        .map(|k| DeformKey {
+                                            time: f(k, "time", 0.0),
+                                            offset: k
+                                                .get("offset")
+                                                .and_then(|x| x.as_u64())
+                                                .unwrap_or(0)
+                                                as usize,
+                                            vertices: arr(k, "vertices")
+                                                .map(|a| {
+                                                    a.iter()
+                                                        .map(|x| x.as_f64().unwrap_or(0.0) as f32)
+                                                        .collect()
+                                                })
+                                                .unwrap_or_default(),
+                                            curve: curve_of(k),
+                                        })
+                                        .collect();
+                                    anim.deform.push((skin_idx, slot, mesh_name.clone(), ks));
+                                }
                             }
                         }
                     }
                 }
             }
         }
-    }
     }
     // slider timelines (4.3): {<name>: {mix: [<keys>]}}
     if v43 {
@@ -1045,8 +1252,18 @@ fn read_animation_json(skel: &SkeletonData, name: &str, aj: &Value, v42: bool, l
                                         .iter()
                                         .map(|k| DeformKey {
                                             time: f(k, "time", 0.0),
-                                            offset: k.get("offset").and_then(|x| x.as_u64()).unwrap_or(0) as usize,
-                                            vertices: arr(k, "vertices").map(|a| a.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect()).unwrap_or_default(),
+                                            offset: k
+                                                .get("offset")
+                                                .and_then(|x| x.as_u64())
+                                                .unwrap_or(0)
+                                                as usize,
+                                            vertices: arr(k, "vertices")
+                                                .map(|a| {
+                                                    a.iter()
+                                                        .map(|x| x.as_f64().unwrap_or(0.0) as f32)
+                                                        .collect()
+                                                })
+                                                .unwrap_or_default(),
                                             curve: curve_pick(k, true),
                                         })
                                         .collect();
@@ -1058,7 +1275,11 @@ fn read_animation_json(skel: &SkeletonData, name: &str, aj: &Value, v42: bool, l
                                         .map(|k| SequenceKey {
                                             time: f(k, "time", 0.0),
                                             mode: s(k, "mode").unwrap_or("").to_string(),
-                                            index: k.get("index").and_then(|x| x.as_i64()).unwrap_or(0) as i32,
+                                            index: k
+                                                .get("index")
+                                                .and_then(|x| x.as_i64())
+                                                .unwrap_or(0)
+                                                as i32,
                                             delay: f(k, "delay", 0.0),
                                         })
                                         .collect();
@@ -1072,7 +1293,11 @@ fn read_animation_json(skel: &SkeletonData, name: &str, aj: &Value, v42: bool, l
         }
     }
     // draw order
-    let do_key = if aj.get("drawOrder").is_some() { "drawOrder" } else { "draworder" };
+    let do_key = if aj.get("drawOrder").is_some() {
+        "drawOrder"
+    } else {
+        "draworder"
+    };
     if let Some(dos) = arr(aj, do_key) {
         for k in dos {
             let time = f(k, "time", 0.0);
@@ -1081,7 +1306,10 @@ fn read_animation_json(skel: &SkeletonData, name: &str, aj: &Value, v42: bool, l
                 for o in offs {
                     if let Some(sn) = s(o, "slot") {
                         if let Some(si) = skel.slot_index(sn) {
-                            changes.push((si, o.get("offset").and_then(|x| x.as_i64()).unwrap_or(0) as i32));
+                            changes.push((
+                                si,
+                                o.get("offset").and_then(|x| x.as_i64()).unwrap_or(0) as i32,
+                            ));
                         }
                     }
                 }
@@ -1122,7 +1350,9 @@ fn audit_keys(obj: &Value, allowed: &[&str], path: &str) -> Result<(), String> {
     if let Some(map) = obj.as_object() {
         for k in map.keys() {
             if !allowed.contains(&k.as_str()) {
-                return Err(format!("SPN-JSON-LEGACY-DELTA: unadjudicated key {path}.{k}"));
+                return Err(format!(
+                    "SPN-JSON-LEGACY-DELTA: unadjudicated key {path}.{k}"
+                ));
             }
         }
     }
@@ -1139,33 +1369,104 @@ fn audit_key_array(keys: &Value, allowed: &[&str], path: &str) -> Result<(), Str
 }
 
 fn audit_legacy_json(root: &Value) -> Result<(), String> {
-    audit_keys(root, &["skeleton", "bones", "slots", "ik", "transform", "path", "skins", "events", "animations"], "root")?;
+    audit_keys(
+        root,
+        &[
+            "skeleton",
+            "bones",
+            "slots",
+            "ik",
+            "transform",
+            "path",
+            "skins",
+            "events",
+            "animations",
+        ],
+        "root",
+    )?;
     if let Some(sk) = root.get("skeleton") {
-        audit_keys(sk, &["spine", "hash", "width", "height", "fps", "images", "audio"], "skeleton")?;
+        audit_keys(
+            sk,
+            &["spine", "hash", "width", "height", "fps", "images", "audio"],
+            "skeleton",
+        )?;
     }
     if let Some(bones) = arr(root, "bones") {
         for (i, bj) in bones.iter().enumerate() {
-            audit_keys(bj, &["name", "parent", "length", "x", "y", "rotation", "scaleX", "scaleY", "transform", "color"], &format!("bones[{i}]"))?;
+            audit_keys(
+                bj,
+                &[
+                    "name",
+                    "parent",
+                    "length",
+                    "x",
+                    "y",
+                    "rotation",
+                    "scaleX",
+                    "scaleY",
+                    "transform",
+                    "color",
+                ],
+                &format!("bones[{i}]"),
+            )?;
         }
     }
     if let Some(slots) = arr(root, "slots") {
         for (i, sj) in slots.iter().enumerate() {
-            audit_keys(sj, &["name", "bone", "color", "attachment", "blend"], &format!("slots[{i}]"))?;
+            audit_keys(
+                sj,
+                &["name", "bone", "color", "attachment", "blend"],
+                &format!("slots[{i}]"),
+            )?;
         }
     }
     if let Some(iks) = arr(root, "ik") {
         for (i, ij) in iks.iter().enumerate() {
-            audit_keys(ij, &["name", "order", "bones", "target", "mix", "bendPositive"], &format!("ik[{i}]"))?;
+            audit_keys(
+                ij,
+                &["name", "order", "bones", "target", "mix", "bendPositive"],
+                &format!("ik[{i}]"),
+            )?;
         }
     }
     if let Some(tcs) = arr(root, "transform") {
         for (i, tj) in tcs.iter().enumerate() {
-            audit_keys(tj, &["name", "order", "bones", "target", "rotation", "x", "y", "shearY", "rotateMix", "translateMix", "scaleMix", "shearMix"], &format!("transform[{i}]"))?;
+            audit_keys(
+                tj,
+                &[
+                    "name",
+                    "order",
+                    "bones",
+                    "target",
+                    "rotation",
+                    "x",
+                    "y",
+                    "shearY",
+                    "rotateMix",
+                    "translateMix",
+                    "scaleMix",
+                    "shearMix",
+                ],
+                &format!("transform[{i}]"),
+            )?;
         }
     }
     if let Some(pcs) = arr(root, "path") {
         for (i, pj) in pcs.iter().enumerate() {
-            audit_keys(pj, &["name", "order", "bones", "target", "spacingMode", "spacing", "rotateMix", "translateMix"], &format!("path[{i}]"))?;
+            audit_keys(
+                pj,
+                &[
+                    "name",
+                    "order",
+                    "bones",
+                    "target",
+                    "spacingMode",
+                    "spacing",
+                    "rotateMix",
+                    "translateMix",
+                ],
+                &format!("path[{i}]"),
+            )?;
         }
     }
     if let Some(evs) = root.get("events").and_then(|x| x.as_object()) {
@@ -1205,13 +1506,27 @@ fn audit_legacy_json(root: &Value) -> Result<(), String> {
                 }
             }
         }
-        Some(_) => return Err("SPN-JSON-LEGACY-DELTA: unadjudicated skins shape (array form)".into()),
+        Some(_) => {
+            return Err("SPN-JSON-LEGACY-DELTA: unadjudicated skins shape (array form)".into())
+        }
         None => {}
     }
     if let Some(anims) = root.get("animations").and_then(|x| x.as_object()) {
         for (aname, aj) in anims {
             let apath = format!("animations.{aname}");
-            audit_keys(aj, &["bones", "slots", "ik", "transform", "paths", "deform", "events"], &apath)?;
+            audit_keys(
+                aj,
+                &[
+                    "bones",
+                    "slots",
+                    "ik",
+                    "transform",
+                    "paths",
+                    "deform",
+                    "events",
+                ],
+                &apath,
+            )?;
             if let Some(bones) = aj.get("bones").and_then(|x| x.as_object()) {
                 for (bname, tls) in bones {
                     let tls = tls.as_object().ok_or_else(|| {
@@ -1252,12 +1567,27 @@ fn audit_legacy_json(root: &Value) -> Result<(), String> {
             }
             if let Some(iks) = aj.get("ik").and_then(|x| x.as_object()) {
                 for (cname, keys) in iks {
-                    audit_key_array(keys, &["time", "mix", "bendPositive", "curve"], &format!("{apath}.ik.{cname}"))?;
+                    audit_key_array(
+                        keys,
+                        &["time", "mix", "bendPositive", "curve"],
+                        &format!("{apath}.ik.{cname}"),
+                    )?;
                 }
             }
             if let Some(tcs) = aj.get("transform").and_then(|x| x.as_object()) {
                 for (cname, keys) in tcs {
-                    audit_key_array(keys, &["time", "rotateMix", "translateMix", "scaleMix", "shearMix", "curve"], &format!("{apath}.transform.{cname}"))?;
+                    audit_key_array(
+                        keys,
+                        &[
+                            "time",
+                            "rotateMix",
+                            "translateMix",
+                            "scaleMix",
+                            "shearMix",
+                            "curve",
+                        ],
+                        &format!("{apath}.transform.{cname}"),
+                    )?;
                 }
             }
             if let Some(pcs) = aj.get("paths").and_then(|x| x.as_object()) {
@@ -1283,14 +1613,20 @@ fn audit_legacy_json(root: &Value) -> Result<(), String> {
             if let Some(def) = aj.get("deform").and_then(|x| x.as_object()) {
                 for (skin_name, slots) in def {
                     let slots = slots.as_object().ok_or_else(|| {
-                        format!("SPN-JSON-LEGACY-DELTA: unadjudicated {apath}.deform.{skin_name} shape")
+                        format!(
+                            "SPN-JSON-LEGACY-DELTA: unadjudicated {apath}.deform.{skin_name} shape"
+                        )
                     })?;
                     for (slot_name, meshes) in slots {
                         let meshes = meshes.as_object().ok_or_else(|| {
                             format!("SPN-JSON-LEGACY-DELTA: unadjudicated {apath}.deform.{skin_name}.{slot_name} shape")
                         })?;
                         for (mesh_name, keys) in meshes {
-                            audit_key_array(keys, &["time", "offset", "vertices", "curve"], &format!("{apath}.deform.{skin_name}.{slot_name}.{mesh_name}"))?;
+                            audit_key_array(
+                                keys,
+                                &["time", "offset", "vertices", "curve"],
+                                &format!("{apath}.deform.{skin_name}.{slot_name}.{mesh_name}"),
+                            )?;
                         }
                     }
                 }
