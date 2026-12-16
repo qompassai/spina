@@ -22,12 +22,7 @@ fn cmd_selftest() -> i32 {
     let reports = ops::run_selftest();
     let mut failures = 0;
     for r in &reports {
-        println!(
-            "{} {} — {}",
-            if r.ok { "PASS" } else { "FAIL" },
-            r.name,
-            r.detail
-        );
+        println!("{} {} — {}", if r.ok { "PASS" } else { "FAIL" }, r.name, r.detail);
         if !r.ok {
             failures += 1;
         }

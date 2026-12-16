@@ -18,14 +18,7 @@ pub struct Mat {
 
 impl Mat {
     pub fn identity() -> Self {
-        Mat {
-            a: 1.0,
-            b: 0.0,
-            c: 0.0,
-            d: 1.0,
-            tx: 0.0,
-            ty: 0.0,
-        }
+        Mat { a: 1.0, b: 0.0, c: 0.0, d: 1.0, tx: 0.0, ty: 0.0 }
     }
     /// self ∘ other (apply other first)
     pub fn mul(&self, o: &Mat) -> Mat {
@@ -39,10 +32,7 @@ impl Mat {
         }
     }
     pub fn apply(&self, x: f32, y: f32) -> (f32, f32) {
-        (
-            self.a * x + self.b * y + self.tx,
-            self.c * x + self.d * y + self.ty,
-        )
+        (self.a * x + self.b * y + self.tx, self.c * x + self.d * y + self.ty)
     }
     pub fn det(&self) -> f32 {
         self.a * self.d - self.b * self.c
@@ -57,14 +47,7 @@ impl Mat {
         let b = -self.b * inv;
         let c = -self.c * inv;
         let d = self.a * inv;
-        Mat {
-            a,
-            b,
-            c,
-            d,
-            tx: -(a * self.tx + b * self.ty),
-            ty: -(c * self.tx + d * self.ty),
-        }
+        Mat { a, b, c, d, tx: -(a * self.tx + b * self.ty), ty: -(c * self.tx + d * self.ty) }
     }
     /// rotation of the x-axis image, degrees
     pub fn rotation(&self) -> f32 {
@@ -92,13 +75,9 @@ pub struct LocalPose {
 impl LocalPose {
     pub fn from_bone(b: &BoneData) -> Self {
         LocalPose {
-            x: b.x,
-            y: b.y,
-            rotation: b.rotation,
-            scale_x: b.scale_x,
-            scale_y: b.scale_y,
-            shear_x: b.shear_x,
-            shear_y: b.shear_y,
+            x: b.x, y: b.y, rotation: b.rotation,
+            scale_x: b.scale_x, scale_y: b.scale_y,
+            shear_x: b.shear_x, shear_y: b.shear_y,
         }
     }
     pub fn local_matrix(&self) -> Mat {
@@ -180,13 +159,7 @@ fn interp<T: Copy>(keys: &[Key<T>], t: f32, setup: T, lerp: impl Fn(T, T, f32) -
     interp_prop(keys, t, setup, 0, lerp)
 }
 
-fn interp_prop<T: Copy>(
-    keys: &[Key<T>],
-    t: f32,
-    setup: T,
-    prop: usize,
-    lerp: impl Fn(T, T, f32) -> T,
-) -> T {
+fn interp_prop<T: Copy>(keys: &[Key<T>], t: f32, setup: T, prop: usize, lerp: impl Fn(T, T, f32) -> T) -> T {
     if keys.is_empty() || t < keys[0].time {
         return setup;
     }
@@ -283,19 +256,8 @@ pub struct PoseFrame {
 impl<'a> Evaluator<'a> {
     pub fn new(skel: &'a SkeletonData) -> Self {
         let setup_local: Vec<LocalPose> = skel.bones.iter().map(LocalPose::from_bone).collect();
-        let world = Self::compose(
-            skel,
-            &setup_local,
-            &skel
-                .bones
-                .iter()
-                .map(|b| b.transform_mode)
-                .collect::<Vec<_>>(),
-        );
-        Evaluator {
-            skel,
-            setup_world: world,
-        }
+        let world = Self::compose(skel, &setup_local, &skel.bones.iter().map(|b| b.transform_mode).collect::<Vec<_>>());
+        Evaluator { skel, setup_world: world }
     }
 
     fn compose(skel: &SkeletonData, local: &[LocalPose], modes: &[u8]) -> Vec<Mat> {
@@ -310,27 +272,13 @@ impl<'a> Evaluator<'a> {
                         0 => parent,
                         1 => {
                             // onlyTranslation: own basis, parent translation path
-                            Mat {
-                                a: 1.0,
-                                b: 0.0,
-                                c: 0.0,
-                                d: 1.0,
-                                tx: parent.tx,
-                                ty: parent.ty,
-                            }
+                            Mat { a: 1.0, b: 0.0, c: 0.0, d: 1.0, tx: parent.tx, ty: parent.ty }
                         }
                         2 => {
                             // noRotationOrReflection: strip parent rotation
                             let theta = parent.c.atan2(parent.a);
                             let (s, c) = (-theta).sin_cos();
-                            let rot = Mat {
-                                a: c,
-                                b: -s,
-                                c: s,
-                                d: c,
-                                tx: 0.0,
-                                ty: 0.0,
-                            };
+                            let rot = Mat { a: c, b: -s, c: s, d: c, tx: 0.0, ty: 0.0 };
                             let mut m = rot.mul(&parent);
                             m.tx = parent.tx;
                             m.ty = parent.ty;
@@ -370,14 +318,7 @@ impl<'a> Evaluator<'a> {
                     if modes[i] == 1 {
                         // position through full parent, basis from local only
                         let (tx, ty) = parent.apply(local[i].x, local[i].y);
-                        Mat {
-                            a: lm.a,
-                            b: lm.b,
-                            c: lm.c,
-                            d: lm.d,
-                            tx,
-                            ty,
-                        }
+                        Mat { a: lm.a, b: lm.b, c: lm.c, d: lm.d, tx, ty }
                     } else {
                         basis.mul(&lm)
                     }
@@ -472,20 +413,10 @@ impl<'a> Evaluator<'a> {
                 world = Self::compose(skel, &local, &modes);
             }
         }
-        PoseFrame {
-            local,
-            world,
-            shear_residual: vec![0.0; skel.bones.len()],
-        }
+        PoseFrame { local, world, shear_residual: vec![0.0; skel.bones.len()] }
     }
 
-    fn ik_params(
-        &self,
-        anim: &Animation,
-        idx: usize,
-        t: f32,
-        c: &IkData,
-    ) -> (f32, f32, bool, bool, bool) {
+    fn ik_params(&self, anim: &Animation, idx: usize, t: f32, c: &IkData) -> (f32, f32, bool, bool, bool) {
         let mut mix = c.mix;
         let mut softness = c.softness;
         let mut bend = c.bend_positive;
@@ -493,23 +424,9 @@ impl<'a> Evaluator<'a> {
         let mut stretch = c.stretch;
         if let Some((_, keys)) = anim.ik.iter().find(|(i, _)| *i == idx) {
             // interpolate mix/softness with curve; bend/compress/stretch step at keys
-            let k1: Vec<Key1> = keys
-                .iter()
-                .map(|k| Key {
-                    time: k.time,
-                    value: k.mix,
-                    curve: k.curve.clone(),
-                })
-                .collect();
+            let k1: Vec<Key1> = keys.iter().map(|k| Key { time: k.time, value: k.mix, curve: k.curve.clone() }).collect();
             mix = sample1(&k1, t, c.mix);
-            let k2: Vec<Key1> = keys
-                .iter()
-                .map(|k| Key {
-                    time: k.time,
-                    value: k.softness,
-                    curve: k.curve.clone(),
-                })
-                .collect();
+            let k2: Vec<Key1> = keys.iter().map(|k| Key { time: k.time, value: k.softness, curve: k.curve.clone() }).collect();
             softness = sample1(&k2, t, c.softness);
             for k in keys {
                 if k.time <= t {
@@ -524,20 +441,10 @@ impl<'a> Evaluator<'a> {
         (mix, softness, bend, compress, stretch)
     }
 
-    fn apply_ik(
-        &self,
-        local: &mut [LocalPose],
-        world: &mut [Mat],
-        anim: &Animation,
-        idx: usize,
-        t: f32,
-    ) -> bool {
+    fn apply_ik(&self, local: &mut [LocalPose], world: &mut [Mat], anim: &Animation, idx: usize, t: f32) -> bool {
         let skel = self.skel;
         let c = &skel.ik[idx];
-        if !c.bones.is_empty()
-            && c.bones.iter().any(|b| skel.bones[*b].skin_required)
-            && c.skin_required
-        {
+        if !c.bones.is_empty() && c.bones.iter().any(|b| skel.bones[*b].skin_required) && c.skin_required {
             // skin-required handling is approximated: constraints apply (default skin assumption)
         }
         let (mix, _softness, bend, compress, stretch) = self.ik_params(anim, idx, t, c);
@@ -549,10 +456,7 @@ impl<'a> Evaluator<'a> {
         match c.bones.len() {
             1 => {
                 let bi = c.bones[0];
-                let parent_world = skel.bones[bi]
-                    .parent
-                    .map(|p| world[p])
-                    .unwrap_or_else(Mat::identity);
+                let parent_world = skel.bones[bi].parent.map(|p| world[p]).unwrap_or_else(Mat::identity);
                 let inv = parent_world.inverse();
                 let (px, py) = inv.apply(tx, ty);
                 let p = &mut local[bi];
@@ -601,8 +505,7 @@ impl<'a> Evaluator<'a> {
                     d = (l1 - l2).abs();
                 }
                 let dir = dy.atan2(dx).to_degrees();
-                let cos_a =
-                    ((d * d + l1 * l1 - l2 * l2) / (2.0 * l1 * d.max(1e-6))).clamp(-1.0, 1.0);
+                let cos_a = ((d * d + l1 * l1 - l2 * l2) / (2.0 * l1 * d.max(1e-6))).clamp(-1.0, 1.0);
                 let ang_a = cos_a.acos().to_degrees();
                 let bend_sign = if bend { 1.0 } else { -1.0 };
                 let parent_world_rot = skel.bones[pi]
@@ -633,14 +536,7 @@ impl<'a> Evaluator<'a> {
         }
     }
 
-    fn apply_transform(
-        &self,
-        local: &mut [LocalPose],
-        world: &mut [Mat],
-        anim: &Animation,
-        idx: usize,
-        t: f32,
-    ) -> bool {
+    fn apply_transform(&self, local: &mut [LocalPose], world: &mut [Mat], anim: &Animation, idx: usize, t: f32) -> bool {
         let skel = self.skel;
         let c = &skel.transform[idx];
         if c.local {
@@ -654,14 +550,7 @@ impl<'a> Evaluator<'a> {
         let mut shm = c.shear_mix;
         if let Some((_, keys)) = anim.transform.iter().find(|(i, _)| *i == idx) {
             let mix_at = |get: &dyn Fn(&TransformKey) -> f32| -> f32 {
-                let ks: Vec<Key1> = keys
-                    .iter()
-                    .map(|k| Key {
-                        time: k.time,
-                        value: get(k),
-                        curve: k.curve.clone(),
-                    })
-                    .collect();
+                let ks: Vec<Key1> = keys.iter().map(|k| Key { time: k.time, value: get(k), curve: k.curve.clone() }).collect();
                 sample1(&ks, t, get(&keys[0]))
             };
             if !keys.is_empty() {
@@ -712,10 +601,7 @@ impl<'a> Evaluator<'a> {
             des_ty = cur.ty + (gy - cur.ty) * tm_y;
         }
         // convert desired world rotation/position back into local pose
-        let parent_world = skel.bones[bi]
-            .parent
-            .map(|p| world[p])
-            .unwrap_or_else(Mat::identity);
+        let parent_world = skel.bones[bi].parent.map(|p| world[p]).unwrap_or_else(Mat::identity);
         let inv = parent_world.inverse();
         let (lx, ly) = inv.apply(des_tx, des_ty);
         let p = &mut local[bi];
@@ -734,12 +620,8 @@ impl<'a> Evaluator<'a> {
             if sm_any {
                 let (gsx, gsy) = if c.relative {
                     (
-                        cur.scale_x()
-                            * (target.scale_x() / self.setup_world[c.target].scale_x().max(1e-6))
-                            * (1.0 + c.offset_scale_x),
-                        cur.scale_y()
-                            * (target.scale_y() / self.setup_world[c.target].scale_y().max(1e-6))
-                            * (1.0 + c.offset_scale_y),
+                        cur.scale_x() * (target.scale_x() / self.setup_world[c.target].scale_x().max(1e-6)) * (1.0 + c.offset_scale_x),
+                        cur.scale_y() * (target.scale_y() / self.setup_world[c.target].scale_y().max(1e-6)) * (1.0 + c.offset_scale_y),
                     )
                 } else {
                     (
@@ -816,25 +698,12 @@ pub fn sample_deform(keys: &[DeformKey], t: f32, vertex_floats: usize) -> Vec<f3
 
 /// Resolve a mesh attachment for a (skin, slot, placeholder), following
 /// linked meshes to their parent mesh (when deform is allowed).
-pub fn resolve_mesh<'a>(
-    skel: &'a SkeletonData,
-    skin_idx: usize,
-    slot: usize,
-    placeholder: &str,
-) -> Option<&'a Attachment> {
+pub fn resolve_mesh<'a>(skel: &'a SkeletonData, skin_idx: usize, slot: usize, placeholder: &str) -> Option<&'a Attachment> {
     let skin = &skel.skins[skin_idx];
     let att = skin.find(slot, placeholder)?;
     match att {
-        Attachment::Mesh { .. }
-        | Attachment::BoundingBox { .. }
-        | Attachment::Path { .. }
-        | Attachment::Clipping { .. } => Some(att),
-        Attachment::LinkedMesh {
-            parent,
-            skin: src_skin,
-            deform,
-            ..
-        } => {
+        Attachment::Mesh { .. } | Attachment::BoundingBox { .. } | Attachment::Path { .. } | Attachment::Clipping { .. } => Some(att),
+        Attachment::LinkedMesh { parent, skin: src_skin, deform, .. } => {
             if !deform {
                 return None;
             }
@@ -869,12 +738,7 @@ pub fn world_vertices(
             let m = frame.world[slot_bone];
             for i in 0..n {
                 let (dx, dy) = deform_offsets
-                    .map(|d| {
-                        (
-                            d.get(i * 2).copied().unwrap_or(0.0),
-                            d.get(i * 2 + 1).copied().unwrap_or(0.0),
-                        )
-                    })
+                    .map(|d| (d.get(i * 2).copied().unwrap_or(0.0), d.get(i * 2 + 1).copied().unwrap_or(0.0)))
                     .unwrap_or((0.0, 0.0));
                 out.push(m.apply(xy[i * 2] + dx, xy[i * 2 + 1] + dy));
             }
@@ -882,12 +746,7 @@ pub fn world_vertices(
         Vertices::Weighted(infl) => {
             for (i, list) in infl.iter().enumerate() {
                 let (dx, dy) = deform_offsets
-                    .map(|d| {
-                        (
-                            d.get(i * 2).copied().unwrap_or(0.0),
-                            d.get(i * 2 + 1).copied().unwrap_or(0.0),
-                        )
-                    })
+                    .map(|d| (d.get(i * 2).copied().unwrap_or(0.0), d.get(i * 2 + 1).copied().unwrap_or(0.0)))
                     .unwrap_or((0.0, 0.0));
                 let (mut wx, mut wy) = (0.0f32, 0.0f32);
                 for (bone, bx, by, w) in list {

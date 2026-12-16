@@ -89,19 +89,7 @@ fn curve_json(c: &Curve) -> Value {
 
 fn attachment_json(a: &Attachment) -> Value {
     match a {
-        Attachment::Region {
-            path,
-            x,
-            y,
-            rotation,
-            scale_x,
-            scale_y,
-            width,
-            height,
-            color,
-            sequence,
-            seq_name,
-        } => {
+        Attachment::Region { path, x, y, rotation, scale_x, scale_y, width, height, color, sequence, seq_name } => {
             let mut o = json!({
                 "type": "region", "path": path, "x": x, "y": y,
                 "rotation": rotation, "scaleX": scale_x, "scaleY": scale_y,
@@ -115,18 +103,7 @@ fn attachment_json(a: &Attachment) -> Value {
             }
             o
         }
-        Attachment::Mesh {
-            path,
-            color,
-            uvs,
-            triangles,
-            vertices,
-            hull,
-            edges,
-            width,
-            height,
-            sequence,
-        } => {
+        Attachment::Mesh { path, color, uvs, triangles, vertices, hull, edges, width, height, sequence } => {
             let mut o = json!({
                 "type": "mesh", "path": path, "color": color, "uvs": uvs,
                 "triangles": triangles, "vertices": vertices_json(vertices),
@@ -137,16 +114,7 @@ fn attachment_json(a: &Attachment) -> Value {
             }
             o
         }
-        Attachment::LinkedMesh {
-            path,
-            color,
-            skin,
-            parent,
-            deform,
-            width,
-            height,
-            seq_name,
-        } => {
+        Attachment::LinkedMesh { path, color, skin, parent, deform, width, height, seq_name } => {
             let mut o = json!({
                 "type": "linkedmesh", "path": path, "color": color, "parent": parent,
                 "skin": skin, "deform": deform, "width": width, "height": height
@@ -156,40 +124,19 @@ fn attachment_json(a: &Attachment) -> Value {
             }
             o
         }
-        Attachment::BoundingBox {
-            vertex_count,
-            vertices,
-            color,
-        } => json!({
+        Attachment::BoundingBox { vertex_count, vertices, color } => json!({
             "type": "boundingbox", "vertexCount": vertex_count,
             "vertices": vertices_json(vertices), "color": color
         }),
-        Attachment::Path {
-            closed,
-            constant_speed,
-            vertex_count,
-            vertices,
-            lengths,
-            color,
-        } => json!({
+        Attachment::Path { closed, constant_speed, vertex_count, vertices, lengths, color } => json!({
             "type": "path", "lengths": lengths, "closed": closed,
             "constantSpeed": constant_speed, "vertexCount": vertex_count,
             "vertices": vertices_json(vertices), "color": color
         }),
-        Attachment::Point {
-            x,
-            y,
-            rotation,
-            color,
-        } => json!({
+        Attachment::Point { x, y, rotation, color } => json!({
             "type": "point", "x": x, "y": y, "rotation": rotation, "color": color
         }),
-        Attachment::Clipping {
-            end_slot,
-            vertex_count,
-            vertices,
-            color,
-        } => json!({
+        Attachment::Clipping { end_slot, vertex_count, vertices, color } => json!({
             "type": "clipping", "endSlotIndex": end_slot, "vertexCount": vertex_count,
             "vertices": vertices_json(vertices), "color": color
         }),
@@ -358,28 +305,24 @@ pub fn rig_json(skel: &SkeletonData, source_file: &str, source_sha: &str) -> Val
     let physics: Vec<Value> = skel
         .physics
         .iter()
-        .map(|c| {
-            json!({
-                "name": c.name, "order": c.order, "bone": skel.bones[c.bone].name,
-                "x": c.x, "y": c.y, "rotate": c.rotate, "scaleX": c.scale_x,
-                "shearX": c.shear_x, "limit": c.limit, "inertia": c.inertia,
-                "strength": c.strength, "damping": c.damping, "mass": c.mass,
-                "gravity": c.gravity, "windGlobal": c.wind_global, "fps": c.fps,
-                "scaleY": c.scale_y, "massInverse": c.mass_inverse,
-                "wind": c.wind, "mix": c.mix, "skinRequired": c.skin_required
-            })
-        })
+        .map(|c| json!({
+            "name": c.name, "order": c.order, "bone": skel.bones[c.bone].name,
+            "x": c.x, "y": c.y, "rotate": c.rotate, "scaleX": c.scale_x,
+            "shearX": c.shear_x, "limit": c.limit, "inertia": c.inertia,
+            "strength": c.strength, "damping": c.damping, "mass": c.mass,
+            "gravity": c.gravity, "windGlobal": c.wind_global, "fps": c.fps,
+            "scaleY": c.scale_y, "massInverse": c.mass_inverse,
+            "wind": c.wind, "mix": c.mix, "skinRequired": c.skin_required
+        }))
         .collect();
     let slider: Vec<Value> = skel
         .slider
         .iter()
-        .map(|c| {
-            json!({
-                "name": c.name, "order": c.order, "bone": skel.bones[c.bone].name,
-                "property": c.property, "animation": c.animation, "time": c.time,
-                "scale": c.scale, "local": c.local, "loop": c.loop_
-            })
-        })
+        .map(|c| json!({
+            "name": c.name, "order": c.order, "bone": skel.bones[c.bone].name,
+            "property": c.property, "animation": c.animation, "time": c.time,
+            "scale": c.scale, "local": c.local, "loop": c.loop_
+        }))
         .collect();
     let events: Vec<Value> = skel
         .events
@@ -480,13 +423,7 @@ pub fn transcode(skel: &SkeletonData, source_file: &str, source_sha: &str) -> Tr
                     max_shear[i] = shear;
                 }
                 let local_mat = LocalPose {
-                    x,
-                    y,
-                    rotation: rot,
-                    scale_x: sx,
-                    scale_y: sy,
-                    shear_x: 0.0,
-                    shear_y: 0.0,
+                    x, y, rotation: rot, scale_x: sx, scale_y: sy, shear_x: 0.0, shear_y: 0.0,
                 }
                 .local_matrix();
                 baked_world[i] = Some(match parent_repro {
@@ -522,11 +459,7 @@ pub fn transcode(skel: &SkeletonData, source_file: &str, source_sha: &str) -> Tr
             }
             let (mut tk, mut rk, mut sk) = (Vec::new(), Vec::new(), Vec::new());
             for (f, v) in series.iter().enumerate() {
-                let interp = if f + 1 == series.len() {
-                    "step"
-                } else {
-                    "linear"
-                };
+                let interp = if f + 1 == series.len() { "step" } else { "linear" };
                 tk.push(json!({ "frame": f as i64, "value": [v.0, v.1, 0.0], "interp": interp }));
                 let half = v.2.to_radians() / 2.0;
                 rk.push(json!({
@@ -549,9 +482,7 @@ pub fn transcode(skel: &SkeletonData, source_file: &str, source_sha: &str) -> Tr
                 SlotTimeline::Attachment(k) => Some(k),
                 _ => None,
             });
-            let Some(attach_keys) = attach_keys else {
-                continue;
-            };
+            let Some(attach_keys) = attach_keys else { continue };
             let mut vocab: Vec<Option<String>> = Vec::new();
             let mut push_v = |v: &Option<String>, vocab: &mut Vec<Option<String>>| {
                 if !vocab.iter().any(|x| x == v) {
@@ -577,8 +508,7 @@ pub fn transcode(skel: &SkeletonData, source_file: &str, source_sha: &str) -> Tr
                 }
                 let idx = vocab.iter().position(|x| *x == val).unwrap_or(0);
                 if cur != Some(idx) || f == 0 {
-                    keys_json
-                        .push(json!({ "frame": f as i64, "value": idx as f64, "interp": "step" }));
+                    keys_json.push(json!({ "frame": f as i64, "value": idx as f64, "interp": "step" }));
                     cur = Some(idx);
                 }
             }
@@ -788,10 +718,7 @@ pub fn transcode(skel: &SkeletonData, source_file: &str, source_sha: &str) -> Tr
                 tls.iter().any(|tl| {
                     matches!(
                         tl,
-                        SlotTimeline::Color(_)
-                            | SlotTimeline::Rgb(_)
-                            | SlotTimeline::Alpha(_)
-                            | SlotTimeline::TwoColor(_)
+                        SlotTimeline::Color(_) | SlotTimeline::Rgb(_) | SlotTimeline::Alpha(_) | SlotTimeline::TwoColor(_)
                     )
                 })
             })
@@ -818,11 +745,7 @@ pub fn transcode(skel: &SkeletonData, source_file: &str, source_sha: &str) -> Tr
                                         curve: key.curve.clone(),
                                     })
                                     .collect();
-                                let v = crate::pose::sample4(
-                                    &k4,
-                                    t,
-                                    [setup_c[0], setup_c[1], setup_c[2], 0.0],
-                                );
+                                let v = crate::pose::sample4(&k4, t, [setup_c[0], setup_c[1], setup_c[2], 0.0]);
                                 c = [v[0], v[1], v[2], c[3]];
                             }
                             SlotTimeline::Alpha(k) => {
@@ -947,17 +870,8 @@ pub fn transcode(skel: &SkeletonData, source_file: &str, source_sha: &str) -> Tr
         }
 
         sidecar.insert("losses".into(), Value::Array(losses.clone()));
-        clips.push(ClipOut {
-            anim_name: anim.name.clone(),
-            clip,
-            sidecar: Value::Object(sidecar),
-            losses,
-        });
+        clips.push(ClipOut { anim_name: anim.name.clone(), clip, sidecar: Value::Object(sidecar), losses });
     }
 
-    TranscodeOut {
-        rig,
-        rig_hash,
-        clips,
-    }
+    TranscodeOut { rig, rig_hash, clips }
 }
