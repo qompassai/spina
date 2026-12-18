@@ -1,6 +1,8 @@
 ---
 name: spina-verify
 description: Verify Spine skeleton reads with the spina MCP server — per-animation FK/deform/bake agreement checks (verify), independent-oracle bone-name comparison (oracle), gate_compare scoring of a transcode tree against Spine-editor exports (compare), and the selftest positive controls. Use when a skeleton, a reader change, or a transcode must be proven rather than assumed.
+metadata:
+  content_label: sfw
 ---
 
 # Spina verification

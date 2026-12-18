@@ -1,6 +1,8 @@
 ---
 name: spina-census
 description: Census and inspect Spine skeleton files (.skel binary or .json) with the spina MCP server — per-file read census (counts, version, sha256, animation names) and full structural inspection (bones, slots, skins, attachments, constraints, per-animation timeline census). Use when you need to know what a Spine skeleton contains, whether it parses, or how files in a corpus differ.
+metadata:
+  content_label: sfw
 ---
 
 # Spina census and inspection

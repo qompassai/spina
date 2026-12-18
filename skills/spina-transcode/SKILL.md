@@ -1,6 +1,8 @@
 ---
 name: spina-transcode
 description: Transcode a Spine skeleton file (.skel binary or .json, versions 3.6–4.3) into the estate rig format plus torogao-motion-clip/2 clips with the spina MCP server's transcode tool. Use when a Spine animation must become estate rig/clip artefacts, or when checking what a transcode loses (typed losses per animation).
+metadata:
+  content_label: sfw
 ---
 
 # Spina transcode
