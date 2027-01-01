@@ -2,14 +2,14 @@
   "capabilities": {
     "extensions": [
       {
-        "description": "Spina's primary face is an MCP server over stdio (modern era only). The params carry the invocation facts a client-config generator needs to wire the server from the card alone. Spina also speaks A2A: the JSON-RPC interface in supportedInterfaces accepts message/send tasks whose data part names an MCP tool ({tool, arguments}); the same operations back both faces.",
+        "description": "This agent's interface is MCP over stdio, not A2A. The card is a capability manifest and discovery record, not an A2A endpoint declaration; no A2A endpoint exists for this agent. The params carry the invocation facts a client config generator needs to wire this server from the card alone.",
         "params": {
           "generatedFrom": {
-            "date": "2026-12-10",
-            "generator": "spina card (in-tree generator, from live tools/list)",
-            "sourceCommit": "c72d39c8fe4e7b61271a11b2359426471d4eb4f4"
+            "date": "2027-01-01",
+            "generator": "gunsmith 0.17.0",
+            "sourceCommit": "hatch tree of record (md5-verified copy)"
           },
-          "implementation": "mcp",
+          "implementation": "rmcp",
           "interface": "mcp",
           "invocation": {
             "args": [
@@ -19,10 +19,30 @@
             "protocolEra": "2026-07-28",
             "transport": "stdio"
           },
-          "registryName": "ai.qompass/spina"
+          "registryName": "ai.qompass/spina",
+          "tools": [
+            "census",
+            "compare",
+            "inspect",
+            "oracle",
+            "selftest",
+            "transcode",
+            "verify"
+          ]
         },
         "required": false,
         "uri": "https://qompass.ai/extensions/mcp-interface/v1"
+      },
+      {
+        "description": "This agent serves one MCP Apps surface: the skeleton tree, rendered at read time from the live server state and linked from the inspect tool via _meta.ui.resourceUri. Clients without the extension lose nothing; the tool's text result is identical either way.",
+        "params": {
+          "mimeTypes": [
+            "text/html;profile=mcp-app"
+          ],
+          "resourceUri": "ui://spina/skeleton-tree"
+        },
+        "required": false,
+        "uri": "io.modelcontextprotocol/ui"
       }
     ],
     "pushNotifications": false,
@@ -43,34 +63,11 @@
   },
   "skills": [
     {
-      "description": "Read census and structural inspection of Spine skeletons, and full transcodes into the estate rig format plus torogao-motion-clip/2 clips (spina census, inspect, transcode).",
-      "id": "census-and-transcode",
-      "name": "Census and transcode",
+      "description": "census: Per-file read census of Spine skeleton files (census, compare, inspect, oracle, selftest, transcode, verify).",
+      "id": "spina-surface",
+      "name": "spina surface",
       "tags": [
-        "spine",
-        "transcode",
-        "animation"
-      ],
-      "tools": [
-        "census",
-        "inspect",
-        "transcode"
-      ]
-    },
-    {
-      "description": "Verifier-clause checks on a skeleton, independent-oracle bone-name comparison, the gate_compare surface against Spine-editor oracle exports, and the selftest positive controls (spina verify, oracle, compare, selftest).",
-      "id": "verify-and-compare",
-      "name": "Verify and compare",
-      "tags": [
-        "spine",
-        "transcode",
-        "animation"
-      ],
-      "tools": [
-        "verify",
-        "oracle",
-        "compare",
-        "selftest"
+        "mcp"
       ]
     }
   ],
@@ -78,12 +75,7 @@
     {
       "protocolBinding": "https://qompass.ai/extensions/mcp-interface/v1",
       "protocolVersion": "1.0",
-      "url": "spina mcp (stdio)"
-    },
-    {
-      "protocolBinding": "JSON-RPC",
-      "protocolVersion": "1.0",
-      "url": "http://127.0.0.1:8731/"
+      "url": "/opt/spina/bin/spina"
     }
   ],
   "version": "0.2.0"
