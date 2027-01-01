@@ -1,0 +1,4 @@
+SPINA-STAGED-SPECIMEN
+format: Spine binary
+version: 4.2
+note: stand-in bytes for a 4.2 binary skeleton; the real artefact is mounted at run time.

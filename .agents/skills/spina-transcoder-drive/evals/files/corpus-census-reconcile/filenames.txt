@@ -1,0 +1,5 @@
+hero idle.skel
+boss_phase2.skel
+npc merchant.skel
+plain.skel
+two  spaces.skel

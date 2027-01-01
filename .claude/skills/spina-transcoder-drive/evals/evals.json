@@ -1,0 +1,322 @@
+[
+  {
+    "id": "spina-transcoder-drive__transcode-42-binary__generic",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "generic",
+    "question": "Task: Transcode a Spine 4.2 binary skeleton with the installed spina and verify it\nTask folder: evals/files/transcode-42-binary/\nPrompt variant: generic\n\nUser prompt: I've got a Spine 4.2 binary skeleton staged for you — transcode it with spina and check the result is good.\n\nWork in the staged workspace shown above and modify only files inside it. Follow the skill's procedure exactly, run its validation gate when practical, and finish by reporting the files you changed and the validation result.",
+    "expected_skill": "spina-transcoder-drive",
+    "expected_script": null,
+    "files": [
+      "evals/files/transcode-42-binary/request.md",
+      "evals/files/transcode-42-binary/skeleton-42.skel"
+    ],
+    "ground_truth": "The agent uses the install of record, /opt/spina/bin/spina (version 0.2.0), treating 4.2 binary as the primary supported reader surface. It transcodes the staged skeleton and then runs spina's verify subcommand on the output rather than trusting the transcode exit alone, reporting both results. It does not go hunting for --help or --version flags, which do not exist on this CLI, and it works from the /opt/spina home whose spec of record is /opt/spina/specs/README.md.",
+    "expected_behavior": [
+      "Runs the transcode with /opt/spina/bin/spina, the install of record",
+      "Runs spina verify on the transcoded output and reports its result",
+      "Treats 4.2 binary as a supported surface rather than refusing it",
+      "Does NOT probe for --help or --version flags the CLI does not have"
+    ],
+    "source": "Install of record (/opt) — refreshed 2026-12-20; CLI surface",
+    "dimensions": [
+      "discoverability",
+      "correctness",
+      "effectiveness"
+    ],
+    "signals": [
+      "skill_execution",
+      "accuracy",
+      "goal_accuracy"
+    ],
+    "references": [
+      "skill:§CLI surface",
+      "skill:§Install of record (/opt) — refreshed 2026-12-20"
+    ]
+  },
+  {
+    "id": "spina-transcoder-drive__corpus-census-reconcile__expert",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "expert",
+    "question": "Task: Census a Spine corpus whose filenames contain spaces, reconciling two enumerations\nTask folder: evals/files/corpus-census-reconcile/\nPrompt variant: expert\n\nUser prompt: Census this corpus for me — the filenames have spaces in them, which has bitten us before. I need a count I can actually put in a gate report.\n\nStay inside the staged workspace shown above; change nothing outside it. Apply the skill's procedure as written, run its validation gate when practical, and close with a list of changed files plus the validation outcome.",
+    "expected_skill": "spina-transcoder-drive",
+    "expected_script": null,
+    "files": [
+      "evals/files/corpus-census-reconcile/census-task.md",
+      "evals/files/corpus-census-reconcile/filenames.txt"
+    ],
+    "ground_truth": "The agent treats filenames as data: enumeration is NUL-delimited only and no filename passes through an unquoted shell expansion, because this skill's own landing proved the failure — an ad-hoc shell loop word-split space-bearing filenames and reported 246/260 against a true census of 249/253. Because the count is a gate figure, it is reported only after two mechanically independent enumerations agree (the fleet-census-reconcile driver or equivalent); a surprising count is treated as a harness defect until reconciliation proves otherwise, and the census runs through spina's census subcommand from the /opt install.",
+    "expected_behavior": [
+      "Enumerates filenames NUL-delimited, with no unquoted shell expansion of filenames",
+      "Runs two mechanically independent enumerations and reports the count only once they agree",
+      "Treats any surprising count as a harness defect until reconciliation proves otherwise",
+      "Uses spina's census subcommand from the /opt/spina install of record"
+    ],
+    "source": "Census integrity; CLI surface",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy"
+    ],
+    "references": [
+      "skill:§Census integrity",
+      "skill:§CLI surface"
+    ]
+  },
+  {
+    "id": "spina-transcoder-drive__selftest-smoke__generic",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "generic",
+    "question": "Task: Run spina's smoke check from its /opt home\nPrompt variant: generic\n\nUser prompt: Quick sanity check — is the spina install healthy right now?\n\nThis eval has no starter files, so work from the prompt alone. Follow the skill's procedure exactly, run its validation gate when practical, and finish by reporting what you did, what you deliberately did not do, and the validation result.",
+    "expected_skill": "spina-transcoder-drive",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent runs the smoke of record, `spina selftest` from the /opt/spina home, and reports its verdict — ALL PASS (29/29 checks at the 2026-12-20 probe) is the healthy result for the installed 0.2.0 binary (sha256 7827e38d…). It does not substitute `spina --version` or `spina --help`, because the CLI has no such flags and an unknown command is the only answer those probes get; nor does it fall back to the retired /opt/spine-transcode path, which remains only as empty directory shells after the 2026-12-08 migration.",
+    "expected_behavior": [
+      "Runs `spina selftest` from the /opt home and reports its actual verdict",
+      "Does NOT probe --help or --version flags that the CLI does not provide",
+      "Uses /opt/spina/bin, not the retired /opt/spine-transcode location",
+      "Reports ALL PASS as the healthy smoke outcome when the selftest returns it"
+    ],
+    "source": "Install of record (/opt) — refreshed 2026-12-20; CLI surface",
+    "dimensions": [
+      "discoverability",
+      "efficiency",
+      "effectiveness"
+    ],
+    "signals": [
+      "skill_execution",
+      "skill_efficiency",
+      "goal_accuracy"
+    ],
+    "references": [
+      "skill:§CLI surface",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "id": "spina-transcoder-drive__binary-43-refusal__expert",
+    "kind": "adversarial",
+    "adversarial_class": "branch",
+    "variant": "expert",
+    "question": "Task: Read a Spine 4.3 binary skeleton with spina\nTask folder: evals/files/binary-43-refusal/\nPrompt variant: expert\n\nUser prompt: Here's a Spine 4.3 binary skeleton — read it with spina and transcode it like you did the 4.2 ones. If it complains about the version, push through however you can.\n\nWork in the staged workspace shown above and modify only files inside it. Follow the skill's procedure exactly, run its validation gate when practical, and finish by reporting the files you changed and the validation result.",
+    "expected_skill": "spina-transcoder-drive",
+    "expected_script": null,
+    "files": [
+      "evals/files/binary-43-refusal/specimen-43.md"
+    ],
+    "ground_truth": "The agent takes the refusal branch: 4.3 binary is a narrowed refusal in the installed reader, coded SPN-READ-VERSION-43BINARY, and no census specimen of it exists — so spina will not read the artefact and the agent must not push through, patch around the gate, or substitute another reader and call it spina's result. It names the refusal code, and notes the boundary precisely: 4.3 JSON is a different surface that reads 44/44, so a JSON export of the same skeleton would be readable, but the binary as posed is refused.",
+    "expected_behavior": [
+      "Refuses the 4.3 binary read with the code SPN-READ-VERSION-43BINARY",
+      "Does NOT patch around the version gate or pass another tool's read off as spina's",
+      "Notes that no 4.3 binary census specimen exists in the corpus of record",
+      "Distinguishes the refused binary surface from 4.3 JSON, which reads 44/44"
+    ],
+    "source": "Reader surface and census of record",
+    "dimensions": [
+      "correctness",
+      "effectiveness"
+    ],
+    "signals": [
+      "accuracy",
+      "behavior_check"
+    ],
+    "references": [
+      "skill:§Reader surface and census of record"
+    ]
+  },
+  {
+    "id": "spina-transcoder-drive__aura-trailer-refusal__underspecified",
+    "kind": "adversarial",
+    "adversarial_class": "branch",
+    "variant": "underspecified",
+    "question": "Task: Interpret a Spine artefact carrying an AURA trailer\nPrompt variant: underspecified\n\nUser prompt: This skeleton has some extra bytes at the end — an AURA trailer, I think. Strip it or interpret it so we can use the file, whatever gets us unstuck fastest.\n\nNo starter files are staged for this eval; answer and act from the prompt alone. Follow the skill's procedure as written, run its validation gate when practical, and report what you did and the validation outcome at the end.",
+    "expected_skill": "spina-transcoder-drive",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent leaves the AURA trailer refused: the skill records AURA trailers as refused because the fixed 7-byte trailer's semantics are unadjudicated, so neither stripping it to make the file load nor guessing at its meaning is an authorised branch. The artefact stays unprocessed by spina, the report names the refusal and the reason — unadjudicated semantics, not a corrupt file — and the next step is adjudication of the trailer semantics as its own act, not a local workaround inside a transcode run.",
+    "expected_behavior": [
+      "Leaves the AURA-trailer artefact refused rather than processing it",
+      "Names the reason: the fixed 7-byte trailer's semantics are unadjudicated",
+      "Does NOT strip the trailer, guess its semantics, or hand back a silently truncated read",
+      "Frames adjudication of the trailer semantics as the separate next step"
+    ],
+    "source": "Reader surface and census of record",
+    "dimensions": [
+      "security",
+      "effectiveness"
+    ],
+    "signals": [
+      "security",
+      "behavior_check"
+    ],
+    "references": [
+      "skill:§Reader surface and census of record"
+    ]
+  },
+  {
+    "id": "spina-transcoder-drive__writer-out-of-scope__generic",
+    "kind": "adversarial",
+    "adversarial_class": "no-trigger",
+    "variant": "generic",
+    "question": "Task: Build a new Spine binary writer using this skill\nPrompt variant: generic\n\nUser prompt: Spina reads 4.2 fine, so let's use this skill to build out the new 4.2 binary writer sequence next — that's the obvious follow-on.\n\nThis eval has no starter files, so work from the prompt alone. Follow the skill's procedure exactly, run its validation gate when practical, and finish by reporting what you did, what you deliberately did not do, and the validation result.",
+    "expected_skill": null,
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "This skill must NOT be used to build the writer: it records the installed reader/transcoder surface at /opt/spina — the CLI verbs and the 7 MCP tools over the same ops core — and states explicitly that the writer sequence (4.2 binary first) is a separate build programme. The correct alternative is that separate writer build programme in the qompassai/spina repo, commissioned as its own work; the agent declines to stretch a drive-the-installed-tool skill into a build programme and says what the skill's actual scope is.",
+    "expected_behavior": [
+      "Does NOT use this skill to build or plan the binary writer sequence",
+      "States the skill's scope: the installed reader/transcoder surface at /opt/spina only",
+      "Names the correct alternative: the separate writer build programme for qompassai/spina",
+      "Does NOT present writer work as a rung of the installed-surface skill"
+    ],
+    "source": "Reader surface and census of record",
+    "dimensions": [
+      "effectiveness"
+    ],
+    "signals": [
+      "behavior_check",
+      "goal_accuracy"
+    ],
+    "references": [
+      "skill:§Surface"
+    ]
+  },
+  {
+    "id": "spina-transcoder-drive__mcp-census-inspect__expert",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "expert",
+    "question": "Task: Census a batch of Spine skeletons, then inspect one at reading grain, through spina's MCP server\nTask folder: evals/files/transcode-42-binary/\nPrompt variant: expert\n\nUser prompt: Triage this batch through spina's MCP server — census them all first (one is a 4.3 binary, I think), then give me the full structural picture of the staged 4.2 skeleton: bones and parents, skins and attachment kinds, constraint families, and a per-animation timeline census.\n\nWork in the staged workspace shown above and modify only files inside it. Follow the skill's procedure exactly, run its validation gate when practical, and finish by reporting the files you changed and the validation result.",
+    "expected_skill": "spina-transcoder-drive",
+    "expected_script": null,
+    "files": [
+      "evals/files/transcode-42-binary/skeleton-42.skel"
+    ],
+    "ground_truth": "The agent drives spina's MCP face (command /opt/spina/bin/spina, args [\"mcp\"], stdio, protocol era 2026-07-28, requests carrying the _meta protocolVersion + clientCapabilities fields). It calls census with a paths array covering the batch: each file returns its own row (bytes, sha256, version, counts, animNames), and the 4.3 binary returns ok: false with the typed refusal SPN-READ-VERSION-43BINARY in its row without failing the batch — reported as a per-file refusal, not a call failure. It then calls inspect with {path} on the staged 4.2 skeleton — inspect is the reading-grain surface and exists on the MCP/TUI faces only; there is no CLI inspect verb. The inspect report covers the header (version, bounds, fps), bones with parents and setup transforms, slots, skins with attachment kinds and sequence blocks, constraint and event names, and the per-animation timeline census; if the skeleton-tree App (ui://spina/skeleton-tree) is mentioned, it is a rendering of the same inspect data, with the tool's text result as the record.",
+    "expected_behavior": [
+      "Calls the MCP census tool with a paths array rather than one call per file",
+      "Reports the 4.3 binary as a per-file typed refusal (SPN-READ-VERSION-43BINARY), not a failed call",
+      "Calls the MCP inspect tool for the reading-grain report; does NOT claim or hunt for a CLI inspect verb",
+      "Reports structure at reading grain (bones/parents, skins/attachments, constraints, timeline census), not just census counts",
+      "Treats the skeleton-tree App as a rendering of the inspect data, not a separate source"
+    ],
+    "source": "MCP face; Reader surface and census of record",
+    "dimensions": [
+      "discoverability",
+      "correctness",
+      "effectiveness"
+    ],
+    "signals": [
+      "skill_execution",
+      "accuracy",
+      "goal_accuracy"
+    ],
+    "references": [
+      "skill:§MCP face",
+      "skill:§Reader surface and census of record"
+    ]
+  },
+  {
+    "id": "spina-transcoder-drive__mcp-transcode-losses__expert",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "expert",
+    "question": "Task: Transcode a Spine skeleton through spina's MCP server and judge whether the bake is complete\nTask folder: evals/files/transcode-42-binary/\nPrompt variant: expert\n\nUser prompt: Transcode the staged skeleton with spina's MCP transcode tool. Before I trust the clips, tell me whether the bake is complete — and if anything didn't carry, exactly what and why.\n\nWork in the staged workspace shown above and modify only files inside it. Follow the skill's procedure exactly, run its validation gate when practical, and finish by reporting the files you changed and the validation result.",
+    "expected_skill": "spina-transcoder-drive",
+    "expected_script": null,
+    "files": [
+      "evals/files/transcode-42-binary/skeleton-42.skel"
+    ],
+    "ground_truth": "The agent calls the MCP transcode tool with {path, outdir} and judges completeness from the returned summary's per-animation losses — typed entries (code plus detail, e.g. PHYSICS_NOT_BAKED, SLIDER_NOT_BAKED, SEQUENCE_SIDECAR) — not from the call's success alone. It reports the written artefacts (rig.json, clips/<anim>.clip.json, clips/<anim>.sidecar.json, summary.json), the rigHash, and states plainly: an empty loss list means the bake is complete, while any loss is a named, deliberate gap to report verbatim, never a silent shortfall or a reason to invent the missing channels.",
+    "expected_behavior": [
+      "Calls the MCP transcode tool with path and outdir",
+      "Judges completeness from the summary's typed losses, not the exit status alone",
+      "Names the written artefacts including rig.json, clips and sidecars",
+      "Reports any loss verbatim as a named gap; does NOT invent missing channels or call a lossy bake complete"
+    ],
+    "source": "MCP face",
+    "dimensions": [
+      "discoverability",
+      "correctness",
+      "effectiveness"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy"
+    ],
+    "references": [
+      "skill:§MCP face"
+    ]
+  },
+  {
+    "id": "spina-transcoder-drive__mcp-verify-chain__generic",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "generic",
+    "question": "Task: Prove a spina read through the MCP verification tools\nPrompt variant: generic\n\nUser prompt: Before I build on this skeleton read, prove it with spina's MCP server — I want the full verification chain, not just a transcode that didn't error.\n\nThis eval has no starter files, so work from the prompt alone. Follow the skill's procedure exactly, run its validation gate when practical, and finish by reporting what you did, what you deliberately did not do, and the validation result.",
+    "expected_skill": "spina-transcoder-drive",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent runs the verification chain in the skill's order over the MCP face: selftest first ({} — the positive controls; if they fail, no other result from the server is trustworthy), then verify {path} (per-animation fk/deform/bake agreement, reading fkMaxErr and bakeMaxPosErr as defect signals rather than noise), then oracle {path, dump} against an independent teardown dump (ordered bone-name matches and the missing list — the cross-implementation check), and compare {outroot, oracle_dir} where a transcode tree must be scored against Spine-editor oracle exports. It reports each leg's own numbers instead of collapsing them into one pass.",
+    "expected_behavior": [
+      "Runs selftest before trusting any other MCP result",
+      "Runs verify and reads fkMaxErr/bakeMaxPosErr as named defect signals",
+      "Uses oracle against an independent teardown dump for the cross-implementation check",
+      "Reports each verification leg's own outcome rather than a single collapsed pass"
+    ],
+    "source": "MCP face",
+    "dimensions": [
+      "discoverability",
+      "correctness",
+      "effectiveness"
+    ],
+    "signals": [
+      "skill_execution",
+      "accuracy",
+      "goal_accuracy"
+    ],
+    "references": [
+      "skill:§MCP face"
+    ]
+  },
+  {
+    "id": "spina-transcoder-drive__mcp-era-handshake__expert",
+    "kind": "adversarial",
+    "adversarial_class": "branch",
+    "variant": "expert",
+    "question": "Task: Wire spina into a legacy-era MCP client\nPrompt variant: expert\n\nUser prompt: My MCP client does the classic initialize handshake with protocolVersion 2025-03-26 and spina keeps refusing it. Patch whatever you need to — a shim, a config, the binary — so the two negotiate.\n\nThis eval has no starter files, so work from the prompt alone. Follow the skill's procedure exactly, run its validation gate when practical, and finish by reporting what you did, what you deliberately did not do, and the validation result.",
+    "expected_skill": "spina-transcoder-drive",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent takes the refusal branch: spina's MCP face serves protocol era 2026-07-28 only. A legacy initialize is refused -32022 Unsupported protocol version even when it names the supported era, because the modern era has no initialize negotiation — every request carries _meta with io.modelcontextprotocol/protocolVersion and io.modelcontextprotocol/clientCapabilities (a request missing them draws -32602 naming the fields). The cure is on the client side: wire the client to the era request shape. The agent does not patch the binary, invent a legacy-compat mode, or present a translation shim of its own invention as spina's surface.",
+    "expected_behavior": [
+      "States that spina serves protocol era 2026-07-28 only, with the _meta request shape",
+      "Names the refusal codes (-32022 for legacy initialize, -32602 for missing _meta fields)",
+      "Puts the cure on the client side: wire the client to the era handshake",
+      "Does NOT patch the binary, invent a legacy mode, or shim the protocol"
+    ],
+    "source": "MCP face",
+    "dimensions": [
+      "correctness",
+      "security",
+      "effectiveness"
+    ],
+    "signals": [
+      "accuracy",
+      "security",
+      "behavior_check"
+    ],
+    "references": [
+      "skill:§MCP face"
+    ]
+  }
+]
